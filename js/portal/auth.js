@@ -227,7 +227,10 @@ function bindPasswordChecklist({ pwId, confirmId, drawerId, prefix, matchHintId,
         return { valid };
     }
 
-    pwEl.addEventListener('focus', () => drawer.classList.add('open'));
+    pwEl.addEventListener('focus', () => {
+        drawer.classList.add('open');
+        update();
+    });
     pwEl.addEventListener('input', update);
     cfEl?.addEventListener('input', update);
     return update;
@@ -1099,6 +1102,9 @@ export function initAuthModule(onAuthenticated) {
                 ofcLabel.classList.add('placeholder');
             }
             if (ofcTrigger) ofcTrigger.disabled = true;
+            emailAvailable = false;
+            suPasswordValid = false;
+            refreshSuChecklist();
             document.getElementById('signup-pw-checklist')?.classList.remove('open');
             suEmailHint.textContent = '';
             document.getElementById('pending-confirm-email').textContent = payload.email;
