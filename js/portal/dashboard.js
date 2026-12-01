@@ -119,12 +119,56 @@ export async function renderDashboardTab(container) {
     const canViewAudit = hasPermission('audit:view');
     const canSyncAssets = hasPermission('system:reconcile_assets');
 
-    const [data, requestsRaw] = await Promise.all([
+    const [data, requestsRaw, visitorStats] = await Promise.all([
         apiFetch(`/api/admin/dashboard?station=${PortalState.currentStation}`),
         hasPermission('reviews:view')
             ? apiFetch(`/api/admin/change-requests?station=${PortalState.currentStation}`).catch(() => [])
-            : Promise.resolve([])
+            : Promise.resolve([]),
+        apiFetch(`/api/admin/analytics/summary?station=${PortalState.currentStation}`).catch(() => null)
     ]);
+
+    const vStats = visitorStats || {
+        visitsToday: 0, visits30d: 0, visitsAllTime: 0,
+        navigationsToday: 0, navigations30d: 0, navigationsAllTime: 0,
+        byDevice: { kiosk: 0, mobile: 0, desktop: 0 },
+        topDestinations: []
+    };
+    const dev = vStats.byDevice || { kiosk: 0, mobile: 0, desktop: 0 };
+    const topDests = Array.isArray(vStats.topDestinations) ? vStats.topDestinations : [];
+    const visitorPanelHtml = `
+        <div class="panel-card" style="margin-bottom:20px;">
+            <div class="panel-header">
+                <div class="panel-title-group">
+                    <div class="panel-title-icon">${SVG_ICONS.users}</div>
+                    <div>
+                        <h3>Public Map Visitor &amp; Navigation Activity — ${escapeHtml(activeSt.name)}</h3>
+                        <div class="help-tip">Anonymous public map usage (excludes staff sessions and deduplicates refreshes).</div>
+                    </div>
+                </div>
+            </div>
+            <div class="kpi-grid-modern" style="margin-bottom:${topDests.length ? '16px' : '0'};">
+                ${renderModernKpiCard({ label: 'Visits Today', value: vStats.visitsToday, sub: `${vStats.visits30d} in last 30 days • ${vStats.visitsAllTime} all-time`, icon: 'users', tone: 'emerald' })}
+                ${renderModernKpiCard({ label: 'Routes Navigated', value: vStats.navigationsAllTime, sub: `${vStats.navigationsToday} today • ${vStats.navigations30d} in 30 days`, icon: 'route', tone: 'sky' })}
+                ${renderModernKpiCard({ label: 'Kiosk & Mobile Visits', value: (dev.kiosk || 0) + (dev.mobile || 0), sub: `Kiosk: ${dev.kiosk || 0} • Mobile: ${dev.mobile || 0} • Web: ${dev.desktop || 0}`, icon: 'map', tone: 'amber' })}
+            </div>
+            ${topDests.length > 0 ? `
+                <div style="border-top:1px solid var(--border-subtle); padding-top:14px;">
+                    <div style="font-size:12px; font-weight:700; color:var(--text-muted-aa); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:10px;">Top Navigated Destinations</div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px;">
+                        ${topDests.map((d, idx) => `
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border-radius:10px; border:1px solid var(--border-subtle); background:var(--surface-2, rgba(15,23,42,0.45));">
+                                <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                                    <span class="status-pill status-pill-blue" style="font-size:10.5px;">#${idx + 1}</span>
+                                    <span style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span>
+                                </div>
+                                <span style="font-size:12px; font-weight:800; color:#10b981; white-space:nowrap;">${d.count} ${d.count === 1 ? 'route' : 'routes'}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            ` : `<div style="font-size:12px; color:var(--text-muted-aa); padding-top:4px;">Top navigated destinations will appear here as visitors tap "Get Directions" on the public 3D map.</div>`}
+        </div>
+    `;
 
     const requests = Array.isArray(requestsRaw) ? requestsRaw : [];
     PortalState.cachedStations = data.stations || [];
@@ -328,6 +372,8 @@ export async function renderDashboardTab(container) {
         </div>
 
         ${roleHomeHtml}
+
+        ${visitorPanelHtml}
 
         ${isSuperAdmin ? `
         <div class="panel-card">

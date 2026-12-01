@@ -833,12 +833,18 @@
       }
     }
 
-    function switchStation(stationId, forceBypass = false) {
+    async function switchStation(stationId, forceBypass = false) {
       if (!STATIONS[stationId]) return;
       if (!forceBypass && !IGuideEditorBridge.canSwitchTo(stationId, showToast)) return;
       if (stationId === currentStation) return;
       if (!forceBypass && dirtyKeys.size > 0) {
-        const ok = confirm(`You have ${dirtyKeys.size} unsaved pill edit(s) in ${STATIONS[currentStation].name}. Discard and switch station?`);
+        const ok = await IGuideEditorBridge.confirmAction({
+          title: 'Discard Unsaved Pill Label Edits?',
+          message: `You have ${dirtyKeys.size} unsaved pill edit(s) in ${STATIONS[currentStation].name}. Discard them and switch station?`,
+          confirmLabel: 'Yes, Discard & Switch',
+          cancelLabel: 'Keep Editing',
+          danger: true
+        });
         if (!ok) return;
       }
       currentStation = stationId;

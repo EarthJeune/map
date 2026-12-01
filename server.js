@@ -251,6 +251,9 @@ const requireVisualEditor = (stationParam = null, defaultStation = null) => [
     (req, res, next) => {
         res.on('finish', () => {
             if (res.statusCode < 200 || res.statusCode >= 300) return;
+            // Never broadcast a "Live Geometry Sync" notification when no changes were detected
+            // or when the edit was queued into change_requests (which already notifies Reviewers directly).
+            if (req._mapEditorNoChanges || req._mapEditorQueuedForPublish) return;
             if (typeof adminApiRouter.notifyVisualEditorSaved !== 'function') return;
 
             const p = String(req.path || '').toLowerCase();
@@ -693,9 +696,11 @@ async function maybeQueueVisualEditorForReview(req, res, { editorType, stationId
     };
     const diff = computeGeometryDiff(editorType, prevGeo, cleanNext);
     if (diff.totalChanges === 0) {
+        req._mapEditorNoChanges = true;
         res.json({ success: true, noChanges: true, queued: false, message: 'No geometry changes detected to submit.' });
         return true;
     }
+    req._mapEditorQueuedForPublish = true;
 
     const targetId = `${diff.editorType}:${stationId}`;
     const summary = `${diff.summaryText} (DA-${stationId.toUpperCase()})`;
@@ -1181,6 +1186,50 @@ app.post('/api/rares/plots', ...requireDiskGeometryWrite('rares'), async (req, r
         res.status(500).json({ error: err.message });
     }
 });
+
+for (const stPlot of [
+    { id: 'lares', file: 'lares_plots.json', title: 'DA-LARES Agricultural Plots' },
+    { id: 'qares', file: 'qares_plots.json', title: 'DA-QARES Agricultural Plots' }
+]) {
+    app.get(`/api/${stPlot.id}/plots`, (req, res) => {
+        try {
+            const filePath = path.join(__dirname, stPlot.file);
+            if (fs.existsSync(filePath)) {
+                res.json(JSON.parse(fs.readFileSync(filePath, 'utf8')));
+            } else {
+                res.json({ type: 'FeatureCollection', station: stPlot.id, name: stPlot.title, features: [] });
+            }
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    app.post(`/api/${stPlot.id}/plots`, ...requireDiskGeometryWrite(stPlot.id), async (req, res) => {
+        try {
+            const data = req.body;
+            if (!data || !data.features) {
+                return res.status(400).json({ error: 'Invalid GeoJSON: features array expected' });
+            }
+            const filePath = path.join(__dirname, stPlot.file);
+            const prevGeo = readJsonFileSafe(filePath);
+            if (await maybeQueueVisualEditorForReview(req, res, { editorType: 'plots', stationId: stPlot.id, relFilePath: stPlot.file, prevGeo, nextGeo: data })) return;
+            if (fs.existsSync(filePath)) {
+                try {
+                    const bDir = path.join(__dirname, 'archive', 'backups');
+                    if (!fs.existsSync(bDir)) fs.mkdirSync(bDir, { recursive: true });
+                    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+                    fs.copyFileSync(filePath, path.join(bDir, `${stPlot.id}_plots_backup_${ts}.json`));
+                } catch (e) {}
+            }
+            fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+            console.log(`[${stPlot.id.toUpperCase()}] Saved ${stPlot.file} with ${data.features.length} plots.`);
+            res.json({ success: true, count: data.features.length });
+        } catch (err) {
+            console.error(`Error saving ${stPlot.file}:`, err);
+            res.status(500).json({ error: err.message });
+        }
+    });
+}
 
 function updateRaresMaskInGeoJs(boundaryGeoJson) {
     try {

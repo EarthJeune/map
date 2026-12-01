@@ -739,7 +739,12 @@ export function selectPlotZone(zoneIdOrPlotId) {
 
     );
 
-    if (!zone) return;
+    if (!zone) {
+        if (typeof window !== 'undefined' && typeof window.selectRARESPlot === 'function' && Array.isArray(window.RARES_PLOT_ZONES) && window.RARES_PLOT_ZONES.some(z => z.id === zoneIdOrPlotId)) {
+            window.selectRARESPlot(zoneIdOrPlotId);
+        }
+        return;
+    }
 
 
 
@@ -1059,6 +1064,10 @@ export function deselectPlotZone() {
 
     });
 
+    if (typeof window !== 'undefined' && typeof window.deselectRARESPlot === 'function') {
+        window.deselectRARESPlot(true);
+    }
+
 }
 
 
@@ -1325,6 +1334,8 @@ if (typeof window !== 'undefined') {
     window.updatePlotStatusFilters = updatePlotStatusFilters;
 
     window.createPlotMarkers = createPlotMarkers;
+
+    window.removePlotMarkers = removePlotMarkers;
 
     window.updatePlotLayerStyles = updatePlotLayerStyles;
 

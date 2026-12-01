@@ -2,6 +2,7 @@ import { DEFAULT_MAP_VIEW, IDLE_TIMEOUT, SAVED_MAIN_KIOSK_COORDS } from './data/
 import { lucideIcon } from './data/icons.js';
 import { getActiveStationDefaultView } from './data/stations.js';
 import { state } from './data/state.js';
+import { resetVisitorSession } from './visitor-analytics.js';
 import { map } from './map-setup.js';
 import { clearRoute, closeRouteAndReset } from './routing.js';
 import { buildDirectory, filterByCategory, openSidebarMenu } from './sidebar.js';
@@ -293,6 +294,7 @@ export function autoExitActiveSession(reason = 'afk') {
 
 export function triggerAutoExitToIdle(reason = 'afk') {
     if (!isKioskMode()) return;
+    resetVisitorSession();
     autoExitActiveSession(reason);
     startIdleRotation();
 }

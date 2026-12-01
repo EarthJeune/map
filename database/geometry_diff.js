@@ -182,12 +182,22 @@ function computeGeometryDiff(requestedEditorType, prevGeo, nextGeo) {
     const nextMap = new Map();
 
     prevFeats.forEach((f, i) => {
-        const k = featureKey(editorType, f, i);
-        if (!prevMap.has(k)) prevMap.set(k, f);
+        let k = featureKey(editorType, f, i);
+        if (prevMap.has(k)) {
+            let dup = 2;
+            while (prevMap.has(`${k}__${dup}`)) dup++;
+            k = `${k}__${dup}`;
+        }
+        prevMap.set(k, f);
     });
     nextFeats.forEach((f, i) => {
-        const k = featureKey(editorType, f, i);
-        if (!nextMap.has(k)) nextMap.set(k, f);
+        let k = featureKey(editorType, f, i);
+        if (nextMap.has(k)) {
+            let dup = 2;
+            while (nextMap.has(`${k}__${dup}`)) dup++;
+            k = `${k}__${dup}`;
+        }
+        nextMap.set(k, f);
     });
 
     const added = [];

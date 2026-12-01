@@ -443,13 +443,14 @@ const STATION_CONFIG = {
         zoom: 17.2,
         name: 'DA-LARES (Lipa City, Batangas)',
         storageKey: 'lares_calibrated_plots_v8',
-        plotsApi: null,
+        plotsApi: '/api/lares/plots',
+        plotsFile: 'lares_plots.json',
         roadsFile: 'roads.json',
         boundaryFile: null,
         droneLayerId: 'lares-drone-layer',
         title: 'DA-LARES Field Plot Calibration',
-        subtitle: '45 Calibrated Plots • Auto-Persists on Refresh',
-        saveBtnText: '💾 Save Plotted Layout',
+        subtitle: '45 Calibrated Plots • Syncs with lares_plots.json',
+        saveBtnText: '💾 Save Plotted Layout (lares_plots.json)',
         pendingSurvey: false,
         presets: [
             "Citrus Orchard", "Corn Research", "Mango Orchard", "Cassava Production",
@@ -466,13 +467,14 @@ const STATION_CONFIG = {
         zoom: 17.8,
         name: 'DA-QARES (Tiaong, Quezon)',
         storageKey: 'qares_calibrated_plots_v1',
-        plotsApi: null,
+        plotsApi: '/api/qares/plots',
+        plotsFile: 'qares_plots.json',
         roadsFile: 'qares_roads.json',
         boundaryFile: null,
         droneLayerId: 'qares-drone-layer',
         title: 'DA-QARES Field Plot Calibration',
-        subtitle: 'Tiaong Campus Plots • Auto-Persists on Refresh',
-        saveBtnText: '💾 Save Plotted Layout',
+        subtitle: 'Tiaong Campus Plots • Syncs with qares_plots.json',
+        saveBtnText: '💾 Save Plotted Layout (qares_plots.json)',
         pendingSurvey: false,
         presets: [
             "Coconut & Makapuno Trial", "Corn Demonstration", "Vegetable Nursery",
@@ -485,6 +487,7 @@ const STATION_CONFIG = {
         name: 'DA-RARES (Tanay, Rizal)',
         storageKey: 'plot_draw_autosave_rares',
         plotsApi: '/api/rares/plots',
+        plotsFile: 'rares_plots.json',
         roadsFile: 'rares_roads.json',
         boundaryFile: 'rares_boundary.json',
         droneLayerId: 'rares-drone-layer',
@@ -2736,12 +2739,16 @@ window.manualSaveLayout = async function() {
     const btn = document.getElementById('btn-manual-save');
     const originalHtml = btn ? btn.innerHTML : '';
 
-    if (currentStation === 'rares') {
+    const stCfg = STATION_CONFIG[currentStation] || {};
+    if (stCfg.plotsApi) {
+        const stId = currentStation || 'lares';
+        const plotsFile = stCfg.plotsFile || `${stId}_plots.json`;
         const features = (all && all.features) ? all.features : [];
+        const usedPlotIds = new Set();
         const geojson = {
             type: 'FeatureCollection',
-            station: 'rares',
-            name: 'DA-RARES Agricultural Plots',
+            station: stId,
+            name: `DA-${stId.toUpperCase()} Agricultural Plots`,
             features: features.map((f, i) => {
                 const meta = featureMeta[f.id] || {};
                 const ring = getFeatureRing(f);
@@ -2754,18 +2761,25 @@ window.manualSaveLayout = async function() {
                 }
                 const num = meta.plot_number || (i + 1);
                 const pName = meta.name || `Plot ${num}`;
+                let featId = String(f.id || `${stId}_plot_${num}`).trim();
+                if (usedPlotIds.has(featId)) {
+                    let suffix = 2;
+                    while (usedPlotIds.has(`${featId}_${suffix}`)) suffix++;
+                    featId = `${featId}_${suffix}`;
+                }
+                usedPlotIds.add(featId);
                 return {
                     type: 'Feature',
-                    id: f.id || `rares_plot_${num}`,
+                    id: featId,
                     properties: {
-                        id: f.id || `rares_plot_${num}`,
+                        id: featId,
                         plot_number: num,
                         name: pName,
                         short_name: meta.short_name || pName,
                         category: meta.category || 'Trial Sites',
                         area_sqm: meta.area_sqm || 0,
                         description: meta.description || '',
-                        station: 'rares'
+                        station: stId
                     },
                     geometry: {
                         type: 'Polygon',
@@ -2776,7 +2790,7 @@ window.manualSaveLayout = async function() {
         };
 
         try {
-            localStorage.setItem('plot_draw_autosave_rares', JSON.stringify(geojson));
+            localStorage.setItem(`plot_draw_autosave_${stId}`, JSON.stringify(geojson));
         } catch(e) {}
 
         if (btn) {
@@ -2784,7 +2798,7 @@ window.manualSaveLayout = async function() {
             btn.style.background = '#0284c7';
         }
 
-        IGuideEditorBridge.authFetch('/api/rares/plots', {
+        IGuideEditorBridge.authFetch(stCfg.plotsApi, {
             method: 'POST',
             body: JSON.stringify(geojson)
         })
@@ -2801,13 +2815,19 @@ window.manualSaveLayout = async function() {
             }
             showToast(IGuideEditorBridge.formatSaveResultMessage(
                 res,
-                `💾 Saved ${geojson.features.length} plots directly to rares_plots.json!`
+                `💾 Saved ${geojson.features.length} plots directly to ${plotsFile}!`
             ), res?.queued ? '#0ea5e9' : '#059669');
+            if (res?.queued) {
+                try {
+                    localStorage.removeItem(`plot_draw_autosave_${stId}`);
+                    localStorage.removeItem(getStorageKey());
+                } catch (_) {}
+            }
             const statusText = document.getElementById('save-status-text');
             if (statusText) {
                 statusText.textContent = res?.queued
                     ? `Submitted Request #${res.changeRequestId} for Station Reviewer approval`
-                    : `All ${geojson.features.length} plots saved • Syncs with rares_plots.json`;
+                    : `All ${geojson.features.length} plots saved • Syncs with ${plotsFile}`;
             }
         })
         .catch(err => {
@@ -3467,8 +3487,15 @@ window.deleteSelectedSquare = function() {
     showToast('🗑️ Selected square removed', '#ef4444');
 };
 
-window.clearAllSquares = function() {
-    if (confirm('Clear all plotted squares from canvas?')) {
+window.clearAllSquares = async function() {
+    const ok = await IGuideEditorBridge.confirmAction({
+        title: 'Clear All Plotted Polygons?',
+        message: 'Are you sure you want to clear all plotted squares from the canvas? Unsaved changes will be lost.',
+        confirmLabel: 'Yes, Clear All',
+        cancelLabel: 'Cancel',
+        danger: true
+    });
+    if (ok) {
         draw.deleteAll();
         Object.keys(featureMeta).forEach(k => delete featureMeta[k]);
         Object.keys(mapMarkers).forEach(k => {
@@ -3480,13 +3507,20 @@ window.clearAllSquares = function() {
     }
 };
 
-window.resetToBaseline45Plots = function() {
+window.resetToBaseline45Plots = async function() {
     if (STATION_CONFIG[currentStation]?.pendingSurvey) {
         showToast('🌴 DA-CARES (Naic) is pending field survey.', '#f59e0b');
         return;
     }
     if (currentStation === 'rares') {
-        if (confirm('Reload the 28 RARES agricultural plots from rares_plots.json?')) {
+        const ok = await IGuideEditorBridge.confirmAction({
+            title: 'Reload Live DA-RARES Plots?',
+            message: 'Discard unsaved edits and reload the 28 DA-RARES agricultural plots from rares_plots.json?',
+            confirmLabel: 'Yes, Reload Live Plots',
+            cancelLabel: 'Keep Editing',
+            danger: true
+        });
+        if (ok) {
             try { localStorage.removeItem('plot_draw_autosave_rares'); } catch(e) {}
             loadSquaresState(true);
             showToast('🔄 Restored 28 RARES plots from rares_plots.json', '#10b981');
@@ -3494,14 +3528,28 @@ window.resetToBaseline45Plots = function() {
         return;
     }
     if (currentStation === 'qares') {
-        if (confirm('Clear QARES localStorage plot drafts?')) {
+        const ok = await IGuideEditorBridge.confirmAction({
+            title: 'Clear DA-QARES Local Plot Drafts?',
+            message: 'Discard unsaved local plot drafts for DA-QARES and reload the canvas?',
+            confirmLabel: 'Yes, Clear Drafts',
+            cancelLabel: 'Keep Editing',
+            danger: true
+        });
+        if (ok) {
             try { localStorage.removeItem(getStorageKey()); } catch(e) {}
             loadSquaresState(true);
             showToast('🔄 Cleared QARES plot canvas', '#10b981');
         }
         return;
     }
-    if (confirm('Reset canvas back to the 45 calibrated ground-truth plots?')) {
+    const ok = await IGuideEditorBridge.confirmAction({
+        title: 'Reset to 45 Calibrated Baseline Plots?',
+        message: 'Discard unsaved edits and reset the DA-LARES canvas back to the 45 calibrated ground-truth plots?',
+        confirmLabel: 'Yes, Reset Canvas',
+        cancelLabel: 'Keep Editing',
+        danger: true
+    });
+    if (ok) {
         localStorage.removeItem(getStorageKey());
         loadSquaresState(true);
         showToast('🔄 Restored 45 calibrated baseline plots', '#10b981');

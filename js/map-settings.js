@@ -128,7 +128,7 @@ export function handleLayerToggle(type, isChecked) {
         } catch (e) { }
         if (currentMap) {
             const plotVis = isChecked ? 'visible' : 'none';
-            ['rares-plots-fill', 'rares-plots-line', 'qares-plots-fill', 'qares-plots-line'].forEach(id => {
+            ['qares-plots-fill', 'qares-plots-line'].forEach(id => {
                 if (currentMap.getLayer(id)) {
                     try { currentMap.setLayoutProperty(id, 'visibility', plotVis); } catch (e) { }
                 }
@@ -136,6 +136,9 @@ export function handleLayerToggle(type, isChecked) {
         }
         if (typeof window.updatePlotLayerStyles === 'function') {
             window.updatePlotLayerStyles();
+        }
+        if (typeof window.updateRARESPlotLayerStyles === 'function') {
+            window.updateRARESPlotLayerStyles();
         }
 
     } else if (type === 'boundary') {
@@ -332,21 +335,57 @@ export function initMapSettings() {
         state.plotsVisible = false;
     }
 
+    try {
+        const savedTrees = localStorage.getItem('da_trees_visible');
+        if (savedTrees !== null) state.treesVisible = (savedTrees === 'true');
+    } catch (e) { }
+
     syncLayerToggleCheckboxes();
     updatePerformanceUI();
 
-    // Re-apply saved layer visibility & lighting once the map finishes loading
+    const applySavedVisualState = () => {
+        if (state.buildingsVisible === false) handleLayerToggle('buildings', false);
+        if (state.markersVisible === false) handleLayerToggle('numbers', false);
+        if (state.boundaryVisible === false) handleLayerToggle('boundary', false);
+        if (state.plotsVisible === true) handleLayerToggle('plots', true);
+        if (state.treesVisible === false && (state.map || window.map)) {
+            const mCur = state.map || window.map;
+            try {
+                if (mCur.getLayer('3d-trees-layer')) mCur.setLayoutProperty('3d-trees-layer', 'visibility', 'none');
+            } catch (_) {}
+            document.getElementById('chip-trees')?.classList.remove('active');
+            document.getElementById('phone-trees-toggle')?.classList.remove('active');
+        }
+        if (state.lightingMode && state.lightingMode !== 'auto') {
+            setEnvironmentLighting(state.lightingMode);
+        }
+    };
+    window.reapplySavedMapSettings = applySavedVisualState;
+
+    // Re-apply saved layer visibility, style, & lighting once the map finishes loading AND after async layers/style switches settle
     const m = state.map || window.map;
     if (m && typeof m.once === 'function') {
-        m.once('load', () => {
-            if (state.buildingsVisible === false) handleLayerToggle('buildings', false);
-            if (state.markersVisible === false) handleLayerToggle('numbers', false);
-            if (state.boundaryVisible === false) handleLayerToggle('boundary', false);
-            if (state.plotsVisible === true) handleLayerToggle('plots', true);
-            if (state.lightingMode && state.lightingMode !== 'auto') {
-                setEnvironmentLighting(state.lightingMode);
-            }
-        });
+        const onReady = () => {
+            applySavedVisualState();
+            setTimeout(applySavedVisualState, 650);
+            try {
+                const savedStyle = localStorage.getItem('da_map_style_mode');
+                if (savedStyle && savedStyle !== state.currentMapStyleMode && typeof window.selectMapStyle === 'function') {
+                    window.selectMapStyle(savedStyle);
+                }
+            } catch (_) {}
+        };
+        if (typeof m.loaded === 'function' && m.loaded()) {
+            onReady();
+        } else {
+            m.once('load', onReady);
+        }
+        if (typeof m.on === 'function') {
+            m.on('style.load', () => {
+                setTimeout(applySavedVisualState, 250);
+                setTimeout(applySavedVisualState, 900);
+            });
+        }
     }
 
     // 4. Bind Kiosk Performance Profile Button Listeners

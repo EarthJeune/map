@@ -188,6 +188,7 @@ const FRIENDLY_FIELD_NAMES = {
     zone_name: 'name',
     office_name: 'name',
     description: 'description',
+    office_desc: 'description',
     visual_landmark: 'visual landmark',
     key_services: 'services',
     facility_status: 'status',
@@ -200,6 +201,10 @@ const FRIENDLY_FIELD_NAMES = {
     cycle_months: 'cropping cycle',
     floor_or_room: 'floor',
     room_number: 'room number',
+    building_code: 'parent building',
+    display_order: 'directory order',
+    marker_lng: 'map pin position',
+    marker_lat: 'map pin position',
     kiosk_pin_lng: 'kiosk location',
     kiosk_pin_lat: 'kiosk location',
     footprint_geojson: 'building outline',
@@ -216,6 +221,8 @@ export function formatHumanRequestTitle(cr = {}, entityName = '') {
     const next = parseJsonSafe(cr.payload_json);
     const table = String(cr.target_table || '').toLowerCase();
     const action = String(cr.action || 'UPDATE').toUpperCase();
+    const stUpper = String(cr.station_id || next.station_id || prev.station_id || '').trim().toUpperCase();
+    const stTag = stUpper ? `DA-${stUpper}` : '';
     const cleanName = String(
         entityName
         || next.name
@@ -235,21 +242,48 @@ export function formatHumanRequestTitle(cr = {}, entityName = '') {
     }
 
     if (table === 'stations') {
-        return `Updated station settings for ${cleanName}`;
+        const pinMoved = (next.kiosk_pin_lng !== undefined && Number(next.kiosk_pin_lng) !== Number(prev.kiosk_pin_lng))
+            || (next.kiosk_pin_lat !== undefined && Number(next.kiosk_pin_lat) !== Number(prev.kiosk_pin_lat));
+        const stName = stTag || (next.full_name || prev.full_name || cleanName);
+        return pinMoved
+            ? `Moved Kiosk "You Are Here" Pin — ${stName}`
+            : `Updated Station Settings — ${stName}`;
     }
 
     if (table === 'map_geometry') {
-        return `Updated map layout for ${cleanName}`;
+        const ds = next.diff_summary || {};
+        if (ds.summaryText) {
+            return stTag ? `${ds.summaryText} (${stTag})` : ds.summaryText;
+        }
+        if (cr.summary && !/^[a-z_]+:[a-z]+$/i.test(String(cr.summary).trim())) {
+            return String(cr.summary).trim();
+        }
+        return stTag ? `Updated Visual Map Layer — ${stTag}` : 'Updated Visual Map Layer';
+    }
+
+    if (table === 'plot_subplots') {
+        const subName = String(next.name || prev.name || cleanName || 'Screenhouse').trim();
+        const prefix = /^screenhouse\b/i.test(subName) ? '' : 'Screenhouse ';
+        return `Updated ${prefix}${subName}${entityName && entityName !== subName && !String(entityName).includes(':') ? ` (${entityName})` : ''}`;
     }
 
     const typeWord = table === 'building_offices'
         ? 'office'
-        : (table === 'agricultural_plots' || table === 'plot_subplots' ? 'plot' : 'building');
+        : (table === 'agricultural_plots' ? 'plot' : 'building');
 
     if (action === 'CREATE') return `Added ${typeWord} ${cleanName}`;
     if (action === 'DELETE') return `Removed ${typeWord} ${cleanName}`;
-    if (action === 'SPLIT') return `Split plot from ${cleanName}`;
-    if (action === 'MERGE') return `Merged plots into ${cleanName}`;
+    if (action === 'SPLIT') {
+        const srcLbl = prev.plot_number || cleanName;
+        const aLbl = next.updated_parent_plot_number || 'Remaining Plot';
+        const bLbl = next.split_plot_number || next.zone_name || 'New Plot';
+        return `Split ${srcLbl} → ${aLbl} & ${bLbl}`;
+    }
+    if (action === 'MERGE') {
+        const cnt = Array.isArray(next.source_plot_ids) ? next.source_plot_ids.length + 1 : 2;
+        const destLbl = next.merged_plot_number || next.merged_zone_name || cleanName;
+        return `Merged ${cnt} Plots → ${destLbl}`;
+    }
 
     // Check photo delta on building UPDATEs
     const beforeImgs = normalizeImageList(prev.images);

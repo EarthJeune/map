@@ -7,12 +7,13 @@ import { map, stopIntroAnimation, playIntroAnimation, setupMapboxStandardLayers,
 import { isLowPolyMode } from './performance.js';
 import { INTRO_START_VIEW } from './data/config.js';
 import { buildDirectory, renderStatusFiltersInDropdowns } from './sidebar.js';
-import { isFacilityStatusVisible, renderFacilityStatusBadgeHtml } from './status-filter.js';
+import { isFacilityStatusVisible, normalizeFacilityStatus, renderFacilityStatusBadgeHtml } from './status-filter.js';
 import { removeMarkers, createMarkers, createEntranceArrowMarker, removeSectionBadges } from './markers.js';
 import { createKioskMarker, stopIdleRotation, resetIdle } from './idle.js';
 import { buildRoadGraph } from './routing.js';
 import { QARES_MASK, RARES_MASK } from './data/geo.js';
 import { lucideIcon } from './data/icons.js';
+import { trackStationVisit } from './visitor-analytics.js';
 
 let activeFlyNotificationTimer = null;
 let activeStationSwitchTimer = null;
@@ -401,6 +402,7 @@ export function performStationSwitch(stationId) {
     }
 
     state.currentStationId = stationId;
+    trackStationVisit(stationId);
 
     updateStationUI(stationId);
 
@@ -522,6 +524,8 @@ export function performStationSwitch(stationId) {
                         try { map.setLayoutProperty(id, 'visibility', 'none'); } catch (e) { }
                     }
                 });
+                removeRARESPlotMarkers();
+                deselectRARESPlot(true);
 
                 // MOUNT LARES DATA
                 state.roadGraph = state.laresRoadGraph || window.roadGraph;
@@ -604,6 +608,14 @@ export function performStationSwitch(stationId) {
 
 
 
+                ['plots-group-fill', 'plots-group-casing', 'plots-internal-cuts', 'plots-active-subplot-fill', 'plots-active-subplot-glow', 'plots-active-subplot-casing'].forEach(id => {
+                    if (map.getLayer(id)) {
+                        try { map.setLayoutProperty(id, 'visibility', 'visible'); } catch (e) { }
+                    }
+                });
+                if (typeof window.updatePlotLayerStyles === 'function') window.updatePlotLayerStyles();
+                if (typeof window.createPlotMarkers === 'function') window.createPlotMarkers();
+
                 if (typeof createMarkers === 'function') createMarkers();
                 if (typeof createKioskMarker === 'function') createKioskMarker();
                 if (typeof createEntranceArrowMarker === 'function') createEntranceArrowMarker();
@@ -636,6 +648,12 @@ export function performStationSwitch(stationId) {
                     'plots-fill',
                     'plots-line',
                     'plots-labels',
+                    'plots-group-fill',
+                    'plots-group-casing',
+                    'plots-internal-cuts',
+                    'plots-active-subplot-fill',
+                    'plots-active-subplot-glow',
+                    'plots-active-subplot-casing',
                     'trees-3d',
                     'rares-mask-layer',
                     'rares-ortho-layer',
@@ -652,6 +670,10 @@ export function performStationSwitch(stationId) {
                         try { map.setLayoutProperty(id, 'visibility', 'none'); } catch (e) { }
                     }
                 });
+                if (typeof window.removePlotMarkers === 'function') window.removePlotMarkers();
+                if (typeof window.deselectPlotZone === 'function') window.deselectPlotZone();
+                removeRARESPlotMarkers();
+                deselectRARESPlot(true);
 
                 if (state.qaresRoadGraph) {
                     state.roadGraph = state.qaresRoadGraph;
@@ -694,6 +716,12 @@ export function performStationSwitch(stationId) {
                     'plots-fill',
                     'plots-line',
                     'plots-labels',
+                    'plots-group-fill',
+                    'plots-group-casing',
+                    'plots-internal-cuts',
+                    'plots-active-subplot-fill',
+                    'plots-active-subplot-glow',
+                    'plots-active-subplot-casing',
                     'trees-3d',
                     'qares-mask-layer',
                     'qares-ortho-layer',
@@ -716,6 +744,8 @@ export function performStationSwitch(stationId) {
                         try { map.setLayoutProperty(id, 'visibility', 'none'); } catch (e) { }
                     }
                 });
+                if (typeof window.removePlotMarkers === 'function') window.removePlotMarkers();
+                if (typeof window.deselectPlotZone === 'function') window.deselectPlotZone();
 
                 renderStationCategoryBar('rares');
                 renderRARESDirectory();
@@ -1386,6 +1416,567 @@ export function loadQARESData() {
 }
 
 let raresBuildingsBaseline = null;
+let raresPlotsBaseline = null;
+let raresPlotZones = [];
+let raresPlotMarkers = [];
+let selectedRaresPlotId = null;
+let hoveredRaresPlotId = null;
+let raresPlotEventsBound = false;
+
+function getRaresPlotVisualMeta(rawCategory = '', name = '') {
+    const n = String(name || '').toLowerCase();
+    const c = String(rawCategory || '').toLowerCase();
+    if (n.includes('sgpp') || n.includes('greenhouse')) return { color: '#0ea5e9', icon: '🏠', category: 'infrastructure' };
+    if (n.includes('solar')) return { color: '#f59e0b', icon: '☀️', category: 'infrastructure' };
+    if (n.includes('banana')) return { color: '#84cc16', icon: '🍌', category: 'nursery' };
+    if (n.includes('nursery') || c.includes('planting')) return { color: '#14b8a6', icon: '🌱', category: 'nursery' };
+    if (n.includes('mango')) return { color: '#f59e0b', icon: '🥭', category: 'orchard' };
+    if (n.includes('rambutan')) return { color: '#ef4444', icon: '🌳', category: 'orchard' };
+    if (n.includes('cashew')) return { color: '#d97706', icon: '🌳', category: 'orchard' };
+    if (n.includes('mother trees') || n.includes('fruit') || n.includes('eucaliptus') || n.includes('eucalyptus') || c.includes('orchard')) {
+        return { color: '#ea580c', icon: '🌳', category: 'orchard' };
+    }
+    if (n.includes('poultry')) return { color: '#a855f7', icon: '🐓', category: 'livestock' };
+    if (n.includes('pig') || c.includes('livestock')) return { color: '#ec4899', icon: '🐖', category: 'livestock' };
+    if (n.includes('rice')) return { color: '#22c55e', icon: '🌾', category: 'crop' };
+    if (n.includes('corn')) return { color: '#eab308', icon: '🌽', category: 'crop' };
+    if (n.includes('cassava') || n.includes('cassva')) return { color: '#65a30d', icon: '🌱', category: 'crop' };
+    if (n.includes('mungbean')) return { color: '#10b981', icon: '🌱', category: 'crop' };
+    if (n.includes('vegetable')) return { color: '#16a34a', icon: '🥬', category: 'crop' };
+    if (n.includes('river')) return { color: '#06b6d4', icon: '💧', category: 'crop' };
+    if (c.includes('infrastructure')) return { color: '#38bdf8', icon: '🏗️', category: 'infrastructure' };
+    return { color: '#10b981', icon: '🌿', category: 'crop' };
+}
+
+function parseRaresPlotGeometry(rawGeom) {
+    if (!rawGeom) return null;
+    let g = rawGeom;
+    if (typeof g === 'string') {
+        try { g = JSON.parse(g); } catch (_) { return null; }
+    }
+    if (g && g.type === 'Feature' && g.geometry) g = g.geometry;
+    if (g && g.type === 'FeatureCollection' && Array.isArray(g.features) && g.features[0]?.geometry) {
+        g = g.features[0].geometry;
+    }
+    if (g && (g.type === 'Polygon' || g.type === 'MultiPolygon') && Array.isArray(g.coordinates)) {
+        return g;
+    }
+    return null;
+}
+
+function computeRaresPlotRingAndCenter(geom, dbCenter = null) {
+    let ring = null;
+    if (geom && geom.type === 'Polygon' && Array.isArray(geom.coordinates?.[0])) {
+        ring = geom.coordinates[0];
+    } else if (geom && geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates?.[0]?.[0])) {
+        ring = geom.coordinates[0][0];
+    }
+    let center = (Array.isArray(dbCenter) && dbCenter.length === 2 && Number.isFinite(Number(dbCenter[0])) && Number.isFinite(Number(dbCenter[1])))
+        ? [Number(dbCenter[0]), Number(dbCenter[1])]
+        : null;
+    if (!center && geom && typeof turf !== 'undefined') {
+        try {
+            const c = turf.centerOfMass({ type: 'Feature', geometry: geom, properties: {} });
+            if (c?.geometry?.coordinates?.length === 2) center = c.geometry.coordinates;
+        } catch (_) {}
+    }
+    if (!center && ring && ring.length > 0) {
+        let sumLng = 0, sumLat = 0;
+        ring.forEach(pt => { sumLng += pt[0]; sumLat += pt[1]; });
+        center = [sumLng / ring.length, sumLat / ring.length];
+    }
+    let areaSqmNum = 0;
+    if (geom && typeof turf !== 'undefined') {
+        try { areaSqmNum = Math.round(turf.area({ type: 'Feature', geometry: geom, properties: {} })); } catch (_) {}
+    }
+    return { ring, center, areaSqmNum };
+}
+
+function formatRaresPlotArea(sqm) {
+    const n = Number(sqm);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    if (n >= 10000) return `${Math.round(n).toLocaleString()} m² (${(n / 10000).toFixed(2)} ha)`;
+    return `${Math.round(n).toLocaleString()} m²`;
+}
+
+export function buildRaresPlotZones(geojson, dbPlots = null) {
+    const rawFeatures = (geojson && Array.isArray(geojson.features)) ? geojson.features : [];
+    const dbByCode = new Map();
+    if (Array.isArray(dbPlots)) {
+        dbPlots.forEach(p => {
+            if (p && p.plot_code) dbByCode.set(p.plot_code, p);
+        });
+    }
+
+    const enrichedFeatures = [];
+    const zones = [];
+    const seenIds = new Set();
+
+    const pushZoneFromFeature = (feat, dbPlot) => {
+        const props = { ...(feat.properties || {}) };
+        const id = props.id || feat.id || (dbPlot && dbPlot.plot_code);
+        if (!id || seenIds.has(id)) return;
+        seenIds.add(id);
+
+        const dbGeom = dbPlot ? parseRaresPlotGeometry(dbPlot.polygon_geojson) : null;
+        const geom = dbGeom || parseRaresPlotGeometry(feat.geometry);
+        if (!geom) return;
+
+        const name = (dbPlot && dbPlot.zone_name) || props.name || id;
+        const rawCategory = (dbPlot && dbPlot.category) || props.category || 'Trial Sites';
+        const visual = getRaresPlotVisualMeta(rawCategory, name);
+        const color = (dbPlot && dbPlot.color) || props.color || visual.color;
+        const icon = (dbPlot && dbPlot.icon) || props.icon || visual.icon;
+        const plotNum = props.plot_number ?? (dbPlot && dbPlot.plot_number ? Number(String(dbPlot.plot_number).replace(/[^0-9]/g, '')) || null : null);
+        const plotRange = (dbPlot && dbPlot.plot_number)
+            ? (String(dbPlot.plot_number).toLowerCase().startsWith('plot') ? String(dbPlot.plot_number) : `Plot ${dbPlot.plot_number}`)
+            : (plotNum ? `Plot ${plotNum}` : 'Plot');
+        const dbCenter = (dbPlot && dbPlot.center_lng && dbPlot.center_lat)
+            ? [Number(dbPlot.center_lng), Number(dbPlot.center_lat)]
+            : null;
+        const { ring, center, areaSqmNum } = computeRaresPlotRingAndCenter(geom, dbCenter);
+        const resolvedAreaSqm = (Number(props.area_sqm) > 0)
+            ? Number(props.area_sqm)
+            : (dbPlot && Number(dbPlot.area_hectares) > 0 ? Math.round(Number(dbPlot.area_hectares) * 10000) : areaSqmNum);
+        const areaText = formatRaresPlotArea(resolvedAreaSqm);
+        const facilityStatus = normalizeFacilityStatus((dbPlot && dbPlot.facility_status) || props.facility_status || 'Existing');
+        const rawDesc = (dbPlot && dbPlot.description && String(dbPlot.description).trim())
+            ? String(dbPlot.description).trim()
+            : `DA-RARES field plot area: ${name} (${plotRange}${areaText ? ` • ${areaText}` : ''}).`;
+
+        const zoneObj = {
+            id,
+            name,
+            shortName: props.short_name || name,
+            plotRange,
+            plotNumber: plotNum,
+            plotCount: 1,
+            plotsList: plotNum ? [plotNum] : [],
+            subPlots: [],
+            category: visual.category,
+            rawCategory,
+            icon,
+            color,
+            description: rawDesc,
+            areaSqm: areaText,
+            areaSqmNum: resolvedAreaSqm,
+            image: (dbPlot && dbPlot.image_webp_url) || props.image || '',
+            coords: center,
+            centerCoords: center,
+            groupPolygon: ring,
+            station: 'rares',
+            facility_status: facilityStatus,
+            currentCrop: (dbPlot && dbPlot.current_crop) || null,
+            treeCount: dbPlot ? dbPlot.tree_or_plant_count : null,
+            croppingCycle: (dbPlot && dbPlot.cropping_cycle) || null,
+            cycleMonths: (dbPlot && dbPlot.cycle_months) || null,
+            areaHectares: (dbPlot && dbPlot.area_hectares) || (resolvedAreaSqm > 0 ? Number((resolvedAreaSqm / 10000).toFixed(4)) : null),
+            soilType: (dbPlot && dbPlot.soil_type) || null,
+            status: (dbPlot && dbPlot.status) || 'Active'
+        };
+
+        zones.push(zoneObj);
+        enrichedFeatures.push({
+            type: 'Feature',
+            id,
+            properties: {
+                ...props,
+                id,
+                name,
+                category: rawCategory,
+                color,
+                facility_status: facilityStatus
+            },
+            geometry: geom
+        });
+    };
+
+    rawFeatures.forEach(f => {
+        const fid = (f.properties && f.properties.id) || f.id;
+        pushZoneFromFeature(f, dbByCode.get(fid) || null);
+    });
+
+    // Also include any DB-only RARES plots (e.g., newly split/created plots) that have polygon geometry
+    if (Array.isArray(dbPlots)) {
+        dbPlots.forEach(dbPlot => {
+            if (!dbPlot || !dbPlot.plot_code || seenIds.has(dbPlot.plot_code)) return;
+            const dbGeom = parseRaresPlotGeometry(dbPlot.polygon_geojson);
+            if (!dbGeom) return;
+            pushZoneFromFeature({
+                type: 'Feature',
+                id: dbPlot.plot_code,
+                properties: { id: dbPlot.plot_code, name: dbPlot.zone_name, category: dbPlot.category, station: 'rares' },
+                geometry: dbGeom
+            }, dbPlot);
+        });
+    }
+
+    zones.sort((a, b) => (a.plotNumber || 999) - (b.plotNumber || 999));
+
+    const enrichedGeoJson = {
+        type: 'FeatureCollection',
+        station: 'rares',
+        name: 'DA-RARES Agricultural Plots',
+        features: enrichedFeatures
+    };
+
+    raresPlotsBaseline = enrichedGeoJson;
+    raresPlotZones = zones;
+    if (typeof window !== 'undefined') {
+        window.RARES_PLOT_ZONES = zones;
+        window.raresPlotsBaseline = enrichedGeoJson;
+    }
+    return { geojson: enrichedGeoJson, zones };
+}
+
+export function updateRARESPlotLayerStyles() {
+    if (!map) return;
+    const isVisible = (state.plotsVisible === true);
+    const isRares = (state.currentStationId === 'rares');
+
+    if (map.getLayer('rares-plots-fill')) {
+        try {
+            map.setLayoutProperty('rares-plots-fill', 'visibility', isRares ? 'visible' : 'none');
+            map.setPaintProperty('rares-plots-fill', 'fill-opacity', [
+                'case',
+                ['boolean', ['feature-state', 'selected'], false], 0.35,
+                ['boolean', ['feature-state', 'hover'], false], 0.25,
+                isVisible ? 0.18 : 0.001
+            ]);
+        } catch (e) {}
+    }
+
+    if (map.getLayer('rares-plots-line')) {
+        try {
+            map.setLayoutProperty('rares-plots-line', 'visibility', isRares ? 'visible' : 'none');
+            map.setPaintProperty('rares-plots-line', 'line-width', [
+                'case',
+                ['boolean', ['feature-state', 'selected'], false], 3.8,
+                ['boolean', ['feature-state', 'hover'], false], 2.8,
+                isVisible ? 1.8 : 0.0
+            ]);
+            map.setPaintProperty('rares-plots-line', 'line-opacity', [
+                'case',
+                ['boolean', ['feature-state', 'selected'], false], 0.95,
+                ['boolean', ['feature-state', 'hover'], false], 0.95,
+                isVisible ? 0.95 : 0.0
+            ]);
+        } catch (e) {}
+    }
+}
+
+function setRaresPlotHover(plotId) {
+    if (!map || !map.getSource('rares-plots-source')) return;
+    if (hoveredRaresPlotId === plotId) return;
+    if (hoveredRaresPlotId && hoveredRaresPlotId !== selectedRaresPlotId) {
+        try { map.setFeatureState({ source: 'rares-plots-source', id: hoveredRaresPlotId }, { hover: false }); } catch (_) {}
+    }
+    hoveredRaresPlotId = plotId;
+    if (plotId && plotId !== selectedRaresPlotId) {
+        try { map.setFeatureState({ source: 'rares-plots-source', id: plotId }, { hover: true }); } catch (_) {}
+    }
+}
+
+function clearRaresPlotHover(plotId) {
+    if (!map || !map.getSource('rares-plots-source')) return;
+    if (!plotId || hoveredRaresPlotId === plotId) {
+        if (hoveredRaresPlotId && hoveredRaresPlotId !== selectedRaresPlotId) {
+            try { map.setFeatureState({ source: 'rares-plots-source', id: hoveredRaresPlotId }, { hover: false }); } catch (_) {}
+        }
+        hoveredRaresPlotId = null;
+    }
+}
+
+export function removeRARESPlotMarkers() {
+    raresPlotMarkers.forEach(m => { try { m.remove(); } catch (_) {} });
+    raresPlotMarkers = [];
+}
+
+export function createRARESPlotMarkers() {
+    removeRARESPlotMarkers();
+    if (!map || state.currentStationId !== 'rares') return;
+
+    const isClose = map.getZoom() >= 17.8;
+    const isCompactMode = (state.labelDisplayMode === 'compact') || (typeof document !== 'undefined' && document.body.classList.contains('label-mode-compact'));
+    const isCollapsed = isCompactMode || !isClose;
+    const markersShouldShow = (state.markersVisible !== false);
+
+    raresPlotZones
+        .filter(zone => isFacilityStatusVisible(zone.facility_status || 'Existing'))
+        .forEach(zone => {
+            const markerCoord = zone.centerCoords || zone.coords;
+            if (!markerCoord || markerCoord.length < 2) return;
+
+            const el = document.createElement('div');
+            el.className = 'plot-map-marker rares-plot-marker' + (isCollapsed ? ' collapsed' : '') + (selectedRaresPlotId === zone.id ? ' active' : '');
+            el.dataset.zoneId = zone.id;
+            el.style.display = markersShouldShow ? '' : 'none';
+
+            const subtitle = zone.areaSqm ? `${zone.plotRange} • ${zone.areaSqm}` : zone.plotRange;
+            const statusBadgeHtml = renderFacilityStatusBadgeHtml(zone.facility_status, 'marker');
+
+            el.innerHTML = `
+                <div class="plot-marker-badge" style="background: ${zone.color};">
+                    <span>${zone.icon}</span>
+                </div>
+                <div class="plot-marker-info">
+                    <span class="plot-marker-name">${zone.shortName || zone.name}</span>
+                    <span class="plot-marker-range">${subtitle}</span>
+                    ${statusBadgeHtml ? `<div class="bldg-marker-status-wrap">${statusBadgeHtml}</div>` : ''}
+                </div>
+            `;
+
+            el.addEventListener('mouseenter', () => setRaresPlotHover(zone.id));
+            el.addEventListener('mouseleave', () => clearRaresPlotHover(zone.id));
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectRARESPlot(zone.id);
+            });
+
+            const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
+                .setLngLat(markerCoord)
+                .addTo(map);
+            raresPlotMarkers.push(marker);
+        });
+}
+
+export function deselectRARESPlot(skipLaresCascade = false) {
+    selectedRaresPlotId = null;
+    hoveredRaresPlotId = null;
+    if (typeof window !== 'undefined' && window.selectedPlotZoneId && String(window.selectedPlotZoneId).startsWith('rares_plot_')) {
+        window.selectedPlotZoneId = null;
+    }
+    if (map && map.getSource('rares-plots-source')) {
+        try { map.removeFeatureState({ source: 'rares-plots-source' }); } catch (_) {}
+    }
+    document.querySelectorAll('.rares-plot-marker').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.dir-item[data-plot-id], .phone-dir-item[data-plot-id]').forEach(el => el.classList.remove('active'));
+    if (!skipLaresCascade && typeof window !== 'undefined' && typeof window.deselectPlotZone === 'function') {
+        // Already safe: deselectPlotZone passes skipLaresCascade = true
+    }
+}
+
+export function selectRARESPlot(plotId) {
+    const zone = raresPlotZones.find(z => z.id === plotId);
+    if (!zone) return;
+
+    selectedRaresPlotId = zone.id;
+    hoveredRaresPlotId = null;
+    state.isIntroAnimating = false;
+    state.selectedBuildingId = zone.id;
+    state.activeSearchedOffice = '';
+    if (typeof window !== 'undefined') {
+        window.selectedBuildingId = zone.id;
+        window.selectedPlotZoneId = zone.id;
+    }
+
+    if (typeof window.stopOrbit === 'function') window.stopOrbit();
+    if (typeof window.stopIdleRotation === 'function') window.stopIdleRotation();
+    if (typeof window.resetIdle === 'function') window.resetIdle();
+    if (typeof window.clearRoute === 'function') window.clearRoute();
+
+    document.querySelectorAll('.bldg-map-marker').forEach(el => {
+        el.classList.remove('active', 'decluttered-dim', 'decluttered-hide', 'decluttered-highlight', 'decluttered-dest');
+    });
+    document.querySelectorAll('.dir-item, .phone-dir-item').forEach(el => el.classList.remove('active'));
+    const activeDirItem = document.querySelector(`.dir-item[data-plot-id="${zone.id}"]`);
+    if (activeDirItem) {
+        activeDirItem.classList.add('active');
+        activeDirItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    if (map && map.getSource('rares-plots-source')) {
+        try { map.removeFeatureState({ source: 'rares-plots-source' }); } catch (_) {}
+        try { map.setFeatureState({ source: 'rares-plots-source', id: zone.id }, { selected: true, hover: false }); } catch (_) {}
+    }
+
+    document.querySelectorAll('.plot-map-marker').forEach(el => {
+        el.classList.toggle('active', el.dataset.zoneId === zone.id);
+    });
+
+    if (map) {
+        const isPhone = (typeof window.isPhoneMode === 'function') ? window.isPhoneMode() : (window.innerWidth <= 768);
+        const isPortraitKiosk = (typeof document !== 'undefined' && document.body.classList.contains('kiosk-portrait')) ||
+            ((typeof window !== 'undefined') && window.innerHeight > window.innerWidth && !isPhone);
+        const pad = isPortraitKiosk
+            ? { top: 90, bottom: Math.round((typeof window !== 'undefined' ? window.innerHeight : 1000) * 0.46), left: 24, right: 24 }
+            : (isPhone
+                ? { top: 70, bottom: 250, left: 16, right: 16 }
+                : { top: 70, bottom: 70, left: 390, right: 410 }
+            );
+
+        let didFitBounds = false;
+        if (typeof turf !== 'undefined' && zone.groupPolygon && zone.groupPolygon.length >= 3) {
+            try {
+                const bbox = turf.bbox(turf.polygon([zone.groupPolygon]));
+                if (bbox && bbox.length === 4 && !bbox.some(isNaN)) {
+                    map.fitBounds(bbox, {
+                        padding: pad,
+                        pitch: isPhone ? 35 : 45,
+                        bearing: map.getBearing() || 0,
+                        maxZoom: 18.6,
+                        duration: 1100,
+                        essential: true
+                    });
+                    didFitBounds = true;
+                }
+            } catch (_) {}
+        }
+        if (!didFitBounds && zone.centerCoords) {
+            map.flyTo({
+                center: zone.centerCoords,
+                zoom: isPhone ? 17.8 : 18.2,
+                pitch: isPhone ? 35 : 45,
+                padding: pad,
+                duration: 1100,
+                essential: true
+            });
+        }
+    }
+
+    const isPhone = (typeof window.isPhoneMode === 'function') ? window.isPhoneMode() : (window.innerWidth <= 768);
+    if (isPhone && typeof window.showPhonePlotDetails === 'function') {
+        window.showPhonePlotDetails(zone);
+        if (typeof window.setPhoneSheetSnap === 'function') window.setPhoneSheetSnap('half');
+    } else if (typeof window.showPlotPanel === 'function') {
+        window.showPlotPanel(zone);
+    }
+}
+
+function bindRARESPlotEvents() {
+    if (!map || raresPlotEventsBound) return;
+    if (!map.getLayer('rares-plots-fill')) return;
+    raresPlotEventsBound = true;
+
+    map.on('mousemove', 'rares-plots-fill', (e) => {
+        if (state.currentStationId !== 'rares') return;
+        if (e.features && e.features.length > 0) {
+            map.getCanvas().style.cursor = 'pointer';
+            const pid = e.features[0].id || e.features[0].properties?.id;
+            setRaresPlotHover(pid);
+        }
+    });
+
+    map.on('mouseleave', 'rares-plots-fill', () => {
+        map.getCanvas().style.cursor = '';
+        clearRaresPlotHover();
+    });
+
+    map.on('movestart', (e) => {
+        if (e && e.originalEvent && state.currentStationId === 'rares') {
+            clearRaresPlotHover();
+        }
+    });
+
+    map.on('click', 'rares-plots-fill', (e) => {
+        if (state.currentStationId !== 'rares') return;
+        if (!e.features || !e.features[0]) return;
+        // Let 3D building footprints take priority if clicking directly on a building above a plot
+        const bldgHits = map.getLayer('rares-footprints-3d')
+            ? map.queryRenderedFeatures(e.point, { layers: ['rares-footprints-3d'] })
+            : [];
+        if (bldgHits && bldgHits.length > 0) return;
+        const pid = e.features[0].id || e.features[0].properties?.id;
+        if (pid) selectRARESPlot(pid);
+    });
+}
+
+function mountRARESPlotLayers(geojson, beforeId) {
+    if (!map || !geojson) return;
+    const isVisible = (state.plotsVisible === true);
+    const isRares = (state.currentStationId === 'rares');
+    const layerVis = isRares ? 'visible' : 'none';
+
+    if (!map.getSource('rares-plots-source')) {
+        map.addSource('rares-plots-source', {
+            type: 'geojson',
+            data: geojson,
+            promoteId: 'id'
+        });
+    } else {
+        try { map.getSource('rares-plots-source').setData(geojson); } catch (_) {}
+    }
+
+    if (!map.getLayer('rares-plots-fill') && map.getSource('rares-plots-source')) {
+        map.addLayer({
+            id: 'rares-plots-fill',
+            type: 'fill',
+            source: 'rares-plots-source',
+            slot: 'middle',
+            layout: { 'visibility': layerVis },
+            paint: {
+                'fill-color': ['coalesce', ['get', 'color'], '#10b981'],
+                'fill-opacity': [
+                    'case',
+                    ['boolean', ['feature-state', 'selected'], false], 0.35,
+                    ['boolean', ['feature-state', 'hover'], false], 0.25,
+                    isVisible ? 0.18 : 0.001
+                ]
+            }
+        }, beforeId);
+    }
+
+    if (!map.getLayer('rares-plots-line') && map.getSource('rares-plots-source')) {
+        map.addLayer({
+            id: 'rares-plots-line',
+            type: 'line',
+            source: 'rares-plots-source',
+            slot: 'middle',
+            layout: { 'visibility': layerVis },
+            paint: {
+                'line-color': ['coalesce', ['get', 'color'], '#10b981'],
+                'line-width': [
+                    'case',
+                    ['boolean', ['feature-state', 'selected'], false], 3.8,
+                    ['boolean', ['feature-state', 'hover'], false], 2.8,
+                    isVisible ? 1.8 : 0.0
+                ],
+                'line-opacity': [
+                    'case',
+                    ['boolean', ['feature-state', 'selected'], false], 0.95,
+                    ['boolean', ['feature-state', 'hover'], false], 0.95,
+                    isVisible ? 0.95 : 0.0
+                ]
+            }
+        }, beforeId);
+    }
+
+    updateRARESPlotLayerStyles();
+    bindRARESPlotEvents();
+    if (isRares) {
+        createRARESPlotMarkers();
+        if (selectedRaresPlotId) {
+            try { map.setFeatureState({ source: 'rares-plots-source', id: selectedRaresPlotId }, { selected: true, hover: false }); } catch (_) {}
+        }
+    }
+}
+
+export function syncRARESPlotsFromDb(dbPlots) {
+    if (!Array.isArray(dbPlots)) return;
+    if (!raresPlotsBaseline) {
+        fetch('rares_plots.json?v=' + Date.now())
+            .then(r => r.ok ? r.json() : null)
+            .then(raw => {
+                if (!raw) return;
+                const { geojson } = buildRaresPlotZones(raw, dbPlots);
+                if (state.currentStationId === 'rares') {
+                    mountRARESPlotLayers(geojson);
+                    renderRARESDirectory(raresBuildingsBaseline);
+                }
+            })
+            .catch(() => {});
+        return;
+    }
+    const { geojson } = buildRaresPlotZones(raresPlotsBaseline, dbPlots);
+    if (map && map.getSource('rares-plots-source')) {
+        try { map.getSource('rares-plots-source').setData(geojson); } catch (_) {}
+    }
+    if (state.currentStationId === 'rares') {
+        updateRARESPlotLayerStyles();
+        createRARESPlotMarkers();
+        renderRARESDirectory(raresBuildingsBaseline);
+    }
+}
 
 // Helper: Contextual Functional Subtitle for RARES Facilities (matching LARES & QARES format)
 function getRARESSubtitle(name, desc) {
@@ -1576,7 +2167,7 @@ function matchesStationTypeFilter(rawCat, name = '') {
     return types.has(inferred);
 }
 
-export function renderRARESDirectory(data = raresBuildingsBaseline, filterCat = 'all', isPreFiltered = false, customList = null) {
+export function renderRARESDirectory(data = raresBuildingsBaseline, filterCat = 'all', isPreFiltered = false, customList = null, customPlotList = null) {
     if (data && !isPreFiltered) raresBuildingsBaseline = data;
     if (typeof window !== 'undefined') window.raresBuildingsBaseline = raresBuildingsBaseline;
 
@@ -1595,17 +2186,24 @@ export function renderRARESDirectory(data = raresBuildingsBaseline, filterCat = 
         matchesStationTypeFilter(f.category, f.name)
     );
 
-    const headerTitle = isPreFiltered ? `RARES SEARCH (${facilities.length})` : `RARES BUILDINGS (${facilities.length})`;
+    const plotsSource = Array.isArray(customPlotList) ? customPlotList : raresPlotZones;
+    const plots = plotsSource.filter(z =>
+        isFacilityStatusVisible(z.facility_status || 'Existing') &&
+        matchesStationTypeFilter(z.category === 'crop' ? 'trial_sites' : z.category, z.name)
+    );
+
+    const totalItems = facilities.length + plots.length;
+    const headerTitle = isPreFiltered ? `RARES SEARCH (${totalItems})` : `RARES BUILDINGS (${facilities.length})`;
     let html = `<div class="dir-section-header" style="padding: 12px 16px 8px; font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px; display:flex; justify-content:space-between; align-items:center;">
         <span>${headerTitle}</span>
         <span style="font-size:10px; color:#38bdf8; font-weight:600;">Tanay, Rizal</span>
     </div>`;
 
-    if (facilities.length === 0) {
+    if (totalItems === 0) {
         html += `<div style="padding: 36px 16px; text-align: center; color: #94a3b8; font-size: 13px; line-height: 1.5;">
             <div style="font-size: 28px; margin-bottom: 8px;">🌿</div>
             <div style="font-weight: 600; color: #e2e8f0; margin-bottom: 4px;">DA-RARES Tanay Campus Active</div>
-            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">No matching facilities found for active filters.</div>
+            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">No matching facilities or plots found for active filters.</div>
         </div>`;
     } else {
         facilities.forEach((fac) => {
@@ -1628,17 +2226,44 @@ export function renderRARESDirectory(data = raresBuildingsBaseline, filterCat = 
                 <div class="dir-item-arrow">→</div>
             </div>`;
         });
+
+        if (plots.length > 0) {
+            html += `<div class="dir-section-header" style="padding: 14px 16px 8px; font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px; display:flex; justify-content:space-between; align-items:center; border-top: 1px solid rgba(148,163,184,0.12); margin-top: 6px;">
+                <span>AGRICULTURAL PLOTS (${plots.length})</span>
+                <span style="font-size:10px; color:#34d399; font-weight:600;">Field Blocks</span>
+            </div>`;
+            plots.forEach((zone) => {
+                const isPlotSelected = (selectedRaresPlotId === zone.id);
+                const zColor = zone.color || '#10b981';
+                const pBadge = renderFacilityStatusBadgeHtml(zone.facility_status);
+                const subDetail = zone.currentCrop
+                    ? `${zone.currentCrop}${zone.areaSqm ? ` • ${zone.areaSqm}` : ''}`
+                    : (zone.areaSqm ? `${zone.rawCategory || 'Field Plot'} • ${zone.areaSqm}` : (zone.rawCategory || 'Field Plot'));
+                html += `
+                <div class="dir-item ${isPlotSelected ? 'active' : ''}" data-plot-id="${zone.id}" onclick="selectRARESPlot('${zone.id}')" style="cursor: pointer;">
+                    <div class="dir-item-icon" style="background:${zColor}22; color:${zColor}; border:1px solid ${zColor}44;">
+                        <span class="dir-item-icon-emoji">${zone.icon || '🌿'}</span>
+                    </div>
+                    <div class="dir-item-info">
+                        <div class="dir-item-name">${zone.name}</div>
+                        ${pBadge ? `<div class="dir-status-wrap">${pBadge}</div>` : ''}
+                        <div class="dir-item-desc"><span class="dir-plot-tag">${zone.plotRange}</span> ${subDetail}</div>
+                    </div>
+                    <div class="dir-item-arrow">→</div>
+                </div>`;
+            });
+        }
     }
 
     if (dirEl) dirEl.innerHTML = html;
 
     if (phoneDirEl) {
         let phtml = '';
-        if (facilities.length === 0) {
+        if (totalItems === 0) {
             phtml = `<div style="padding: 36px 16px; text-align: center; color: #94a3b8; font-size: 13px; line-height: 1.5;">
                 <div style="font-size: 28px; margin-bottom: 8px;">🌿</div>
                 <div style="font-weight: 600; color: #e2e8f0; margin-bottom: 4px;">DA-RARES Tanay Campus Active</div>
-                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">No matching facilities found for active filters.</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">No matching facilities or plots found for active filters.</div>
             </div>`;
         } else {
             facilities.forEach((fac) => {
@@ -1661,6 +2286,33 @@ export function renderRARESDirectory(data = raresBuildingsBaseline, filterCat = 
                     <div class="phone-dir-arrow">›</div>
                 </div>`;
             });
+
+            if (plots.length > 0) {
+                phtml += `<div style="padding: 12px 6px 6px; font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>AGRICULTURAL PLOTS (${plots.length})</span>
+                    <span style="font-size:10px; color:#34d399; font-weight:600;">DA-RARES</span>
+                </div>`;
+                plots.forEach((zone) => {
+                    const isPlotSelected = (selectedRaresPlotId === zone.id);
+                    const zColor = zone.color || '#10b981';
+                    const pstBadge = renderFacilityStatusBadgeHtml(zone.facility_status);
+                    const subDetail = zone.currentCrop
+                        ? `${zone.plotRange} • ${zone.currentCrop}`
+                        : (zone.areaSqm ? `${zone.plotRange} • ${zone.areaSqm}` : `${zone.plotRange} • ${zone.rawCategory || 'Field Plot'}`);
+                    phtml += `
+                    <div class="phone-dir-item ${isPlotSelected ? 'active' : ''}" data-plot-id="${zone.id}" onclick="selectRARESPlot('${zone.id}');" style="cursor: pointer;">
+                        <div class="phone-dir-badge" style="background:${zColor}22; color:${zColor}; border:1px solid ${zColor}44;">
+                            ${zone.icon || '🌿'}
+                        </div>
+                        <div class="phone-dir-info">
+                            <div class="phone-dir-name">${zone.name}</div>
+                            ${pstBadge ? `<div class="dir-status-wrap">${pstBadge}</div>` : ''}
+                            <div class="phone-dir-sub">${subDetail}</div>
+                        </div>
+                        <div class="phone-dir-arrow">›</div>
+                    </div>`;
+                });
+            }
         }
         phoneDirEl.innerHTML = phtml;
     }
@@ -1672,7 +2324,7 @@ export function renderRARESDirectory(data = raresBuildingsBaseline, filterCat = 
 }
 
 export function filterRARESSearch(query = '') {
-    if (!raresBuildingsBaseline) {
+    if (!raresBuildingsBaseline && raresPlotZones.length === 0) {
         renderRARESDirectory();
         return;
     }
@@ -1681,7 +2333,7 @@ export function filterRARESSearch(query = '') {
         renderRARESDirectory(raresBuildingsBaseline, 'all', false);
         return;
     }
-    const allGrouped = getGroupedRARESFacilities(raresBuildingsBaseline);
+    const allGrouped = raresBuildingsBaseline ? getGroupedRARESFacilities(raresBuildingsBaseline) : [];
     const filtered = allGrouped.filter(fac => {
         const name = (fac.name || '').toLowerCase();
         const id = (fac.id || '').toLowerCase();
@@ -1691,7 +2343,17 @@ export function filterRARESSearch(query = '') {
         const matchesAlias = aliases.some(a => a.includes(lower));
         return name.includes(lower) || id.includes(lower) || cat.includes(lower) || numStr === lower || matchesAlias;
     });
-    renderRARESDirectory(raresBuildingsBaseline, 'all', true, filtered);
+    const filteredPlots = raresPlotZones.filter(z => {
+        const name = (z.name || '').toLowerCase();
+        const shortName = (z.shortName || '').toLowerCase();
+        const id = (z.id || '').toLowerCase();
+        const cat = (z.rawCategory || z.category || '').toLowerCase();
+        const range = (z.plotRange || '').toLowerCase();
+        const crop = (z.currentCrop || '').toLowerCase();
+        const desc = (z.description || '').toLowerCase();
+        return name.includes(lower) || shortName.includes(lower) || id.includes(lower) || cat.includes(lower) || range.includes(lower) || crop.includes(lower) || desc.includes(lower) || String(z.plotNumber || '') === lower;
+    });
+    renderRARESDirectory(raresBuildingsBaseline, 'all', true, filtered, filteredPlots);
 }
 
 export function flyToRARESFacility(lng, lat, id) {
@@ -1934,13 +2596,21 @@ export function loadRARESData() {
             .catch(e => console.warn('[RARES] Dynamic boundary sync notice:', e));
     } catch (e) { }
 
-    // 5. Check if buildings exist in rares_buildings.json and hydrate live MySQL overrides
+    // 5. Load RARES buildings & 28 agricultural plots and hydrate live MySQL overrides
+    if (raresPlotsBaseline) {
+        mountRARESPlotLayers(raresPlotsBaseline, bldgsModelBeforeId);
+    }
     renderRARESDirectory();
     Promise.all([
         fetch('rares_buildings.json?v=' + Date.now()).then(r => r.json()),
-        fetch(`/api/bootstrap?station=rares&_t=${Date.now()}`).then(r => r.ok ? r.json() : null).catch(() => null)
+        fetch(`/api/bootstrap?station=rares&_t=${Date.now()}`).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('rares_plots.json?v=' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)
     ])
-        .then(([data, boot]) => {
+        .then(([data, boot, plotsRaw]) => {
+            if (plotsRaw && Array.isArray(plotsRaw.features)) {
+                const { geojson: enrichedPlots } = buildRaresPlotZones(plotsRaw, boot && Array.isArray(boot.plots) ? boot.plots : null);
+                mountRARESPlotLayers(enrichedPlots, bldgsModelBeforeId);
+            }
             if (data && data.features && boot && Array.isArray(boot.buildings)) {
                 const byCode = new Map();
                 boot.buildings.forEach(b => {
@@ -2006,54 +2676,6 @@ export function loadRARESData() {
             bindRARESBuildingEvents();
             if (typeof window.applyFacilityStatusFilters === 'function') {
                 window.applyFacilityStatusFilters();
-            }
-
-            // 6. Mount RARES Agricultural Plots (toggleable via Map Settings -> Agricultural Plots)
-            const plotVis = state.plotsVisible === true ? 'visible' : 'none';
-            if (!map.getSource('rares-plots-source')) {
-                map.addSource('rares-plots-source', {
-                    type: 'geojson',
-                    data: 'rares_plots.json'
-                });
-            }
-            if (!map.getLayer('rares-plots-fill') && map.getSource('rares-plots-source')) {
-                map.addLayer({
-                    id: 'rares-plots-fill',
-                    type: 'fill',
-                    source: 'rares-plots-source',
-                    slot: 'middle',
-                    layout: { 'visibility': plotVis },
-                    paint: {
-                        'fill-color': [
-                            'match',
-                            ['get', 'category'],
-                            'Infrastructure', '#38bdf8',
-                            'Crop', '#22c55e',
-                            'Orchard', '#eab308',
-                            '#10b981'
-                        ],
-                        'fill-opacity': 0.18
-                    }
-                }, bldgsModelBeforeId);
-            } else if (map.getLayer('rares-plots-fill')) {
-                try { map.setLayoutProperty('rares-plots-fill', 'visibility', plotVis); } catch (e) {}
-            }
-
-            if (!map.getLayer('rares-plots-line') && map.getSource('rares-plots-source')) {
-                map.addLayer({
-                    id: 'rares-plots-line',
-                    type: 'line',
-                    source: 'rares-plots-source',
-                    slot: 'middle',
-                    layout: { 'visibility': plotVis },
-                    paint: {
-                        'line-color': '#10b981',
-                        'line-width': 1.8,
-                        'line-dasharray': [2, 1]
-                    }
-                }, bldgsModelBeforeId);
-            } else if (map.getLayer('rares-plots-line')) {
-                try { map.setLayoutProperty('rares-plots-line', 'visibility', plotVis); } catch (e) {}
             }
 
             // Guarantee 3D architectural models sit strictly above all ground rasters, footprints, and plots
@@ -2368,6 +2990,13 @@ if (typeof window !== 'undefined') {
     window.renderQARESDirectory = renderQARESDirectory;
     window.filterRARESSearch = filterRARESSearch;
     window.flyToRARESFacility = flyToRARESFacility;
+    window.selectRARESPlot = selectRARESPlot;
+    window.deselectRARESPlot = deselectRARESPlot;
+    window.updateRARESPlotLayerStyles = updateRARESPlotLayerStyles;
+    window.createRARESPlotMarkers = createRARESPlotMarkers;
+    window.removeRARESPlotMarkers = removeRARESPlotMarkers;
+    window.syncRARESPlotsFromDb = syncRARESPlotsFromDb;
+    window.RARES_PLOT_ZONES = raresPlotZones;
     window.flyToQARESFacility = function (lng, lat, id) {
         if (!map) return;
         map.flyTo({

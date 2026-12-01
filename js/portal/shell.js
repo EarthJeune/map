@@ -529,7 +529,7 @@ window.switchTab = function(tabId) {
     document.querySelectorAll('.nav-item').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === tabId);
     });
-    loadCurrentTab();
+    return loadCurrentTab();
 };
 
 window.refreshCurrentTab = () => loadCurrentTab();
@@ -597,7 +597,7 @@ window.addEventListener('click', (e) => {
 });
 
 function startPortalRuntime() {
-    startNotificationPolling(({ tabId, stationId, targetTable, targetId, type }) => {
+    startNotificationPolling(async ({ tabId, stationId, targetTable, targetId, type }) => {
         if (type === 'system_update' || type === 'broadcast' || type === 'update') {
             return;
         }
@@ -611,14 +611,12 @@ function startPortalRuntime() {
             if (type === 'change_request' && typeof window.setCrSubTab === 'function') {
                 window.setCrSubTab('pending');
             }
-            window.switchTab(tabId);
-            // Deep-link redirection to the exact concern
+            await window.switchTab(tabId);
+            // Deep-link redirection to the exact concern after the tab data finishes loading
             if ((targetTable === 'change_requests' || targetTable === 'map_geometry') && targetId) {
-                setTimeout(() => {
-                    if (typeof window.openCrDiffModal === 'function') {
-                        window.openCrDiffModal(Number(targetId), type === 'change_request' ? 'review' : undefined);
-                    }
-                }, 400);
+                if (typeof window.openCrDiffModal === 'function') {
+                    window.openCrDiffModal(Number(targetId), type === 'change_request' ? 'review' : undefined);
+                }
             } else if (targetTable === 'admin_users' && targetId) {
                 setTimeout(() => {
                     if (typeof window.openUserApprovalModal === 'function') {

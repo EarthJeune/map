@@ -811,9 +811,16 @@
             }
         }
 
-        function clearAllTrees() {
+        async function clearAllTrees() {
             if (treeFeatures.length === 0) return;
-            if (confirm(`Are you sure you want to clear all ${treeFeatures.length} planted trees?`)) {
+            const ok = await IGuideEditorBridge.confirmAction({
+                title: 'Clear All Planted Trees?',
+                message: `Are you sure you want to remove all ${treeFeatures.length} planted tree(s) from the current canvas?`,
+                confirmLabel: 'Yes, Clear All Trees',
+                cancelLabel: 'Cancel',
+                danger: true
+            });
+            if (ok) {
                 treeFeatures = [];
                 updateUI();
                 syncTreeSources();

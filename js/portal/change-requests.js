@@ -147,14 +147,21 @@ function renderMapGeomVisualDiffHtml(cr) {
                     ${allItems.length === 0 ? `<div style="font-size:12.5px; color:${textMuted}; padding:16px 4px;">No feature-level differences recorded.</div>` : allItems.map(it => {
         const c = Array.isArray(it.center) && it.center.length >= 2 ? it.center : null;
         const delta = formatGeomItemDelta(it);
+        const nearBldg = (c && (g.editorType === 'roads' || g.editorType === 'trees'))
+            ? findNearestBuildingForPin(c, lastOverviewData)
+            : null;
+        const displayLabel = (g.editorType === 'roads' && /^road_\d+$/i.test(String(it.label || it.key || '')) && nearBldg)
+            ? `Walkway near ${nearBldg.name}`
+            : (it.label || it.key);
+        const nearNote = nearBldg ? ` • Near ${nearBldg.name} (~${nearBldg.distM} m)` : '';
         return `
                             <button type="button" class="cr-geom-item-btn" data-lng="${c ? c[0] : ''}" data-lat="${c ? c[1] : ''}" style="text-align:left; width:100%; padding:9px 10px; border-radius:10px; border:1px solid ${borderCol}; background:${isLight ? '#ffffff' : 'rgba(15,23,42,0.72)'}; color:${textMain}; cursor:pointer; display:flex; flex-direction:column; gap:4px; transition:border-color 0.15s, transform 0.12s;">
                                 <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-                                    <strong style="font-size:12.5px; line-height:1.25;">${escapeHtml(it.label || it.key)}</strong>
+                                    <strong style="font-size:12.5px; line-height:1.25;">${escapeHtml(displayLabel)}</strong>
                                     ${badgeFor(it)}
                                 </div>
                                 <div style="font-size:11.5px; color:${textMuted}; display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                                    <span>${escapeHtml(delta)}</span>
+                                    <span>${escapeHtml(delta + nearNote)}</span>
                                     ${c ? `<span style="color:#10b981; font-weight:700; font-size:11px;">Zoom →</span>` : ''}
                                 </div>
                             </button>
@@ -164,6 +171,53 @@ function renderMapGeomVisualDiffHtml(cr) {
             </div>
         </div>
     `;
+}
+
+function addCampusBuildingContextToMap(map, overview) {
+    const bldgFeats = [];
+    const labelFeats = [];
+    (overview?.buildings || []).forEach(b => {
+        try {
+            const g = typeof b.footprint_geojson === 'string' ? JSON.parse(b.footprint_geojson) : b.footprint_geojson;
+            const geom = g?.type === 'Feature' ? g.geometry : g;
+            if (geom && geom.coordinates) {
+                bldgFeats.push({ type: 'Feature', properties: { name: b.name || '' }, geometry: geom });
+            }
+        } catch (_) {}
+        const lng = Number(b.marker_lng), lat = Number(b.marker_lat);
+        if (Number.isFinite(lng) && Number.isFinite(lat) && (lng !== 0 || lat !== 0) && b.name) {
+            labelFeats.push({
+                type: 'Feature',
+                properties: { name: b.building_num ? `#${b.building_num} ${b.name}` : b.name },
+                geometry: { type: 'Point', coordinates: [lng, lat] }
+            });
+        }
+    });
+    if (bldgFeats.length && !map.getSource('campus-ctx-bldgs')) {
+        map.addSource('campus-ctx-bldgs', { type: 'geojson', data: { type: 'FeatureCollection', features: bldgFeats } });
+        map.addLayer({ id: 'campus-ctx-bldgs-fill', type: 'fill', source: 'campus-ctx-bldgs', paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.14 } });
+        map.addLayer({ id: 'campus-ctx-bldgs-line', type: 'line', source: 'campus-ctx-bldgs', paint: { 'line-color': '#7dd3fc', 'line-width': 1.3, 'line-opacity': 0.65 } });
+    }
+    if (labelFeats.length && !map.getSource('campus-ctx-labels')) {
+        map.addSource('campus-ctx-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: labelFeats } });
+        map.addLayer({
+            id: 'campus-ctx-bldg-names',
+            type: 'symbol',
+            source: 'campus-ctx-labels',
+            layout: {
+                'text-field': ['get', 'name'],
+                'text-size': 10.5,
+                'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+                'text-allow-overlap': false,
+                'text-padding': 4
+            },
+            paint: {
+                'text-color': '#e0f2fe',
+                'text-halo-color': 'rgba(2, 6, 23, 0.92)',
+                'text-halo-width': 1.6
+            }
+        });
+    }
 }
 
 function mountMapGeomVisualDiffMap(cr) {
@@ -276,31 +330,70 @@ function mountMapGeomVisualDiffMap(cr) {
     };
 
     map.on('load', () => {
+        // Always show campus building outlines + landmark names so non-techy reviewers can orient roads, trees, pills & plots
+        addCampusBuildingContextToMap(map, lastOverviewData);
+
         if (g.prevGeo && Array.isArray(g.prevGeo.features) && g.prevGeo.features.length > 0) {
             map.addSource('diff-context', { type: 'geojson', data: g.prevGeo });
             map.addLayer({
                 id: 'diff-context-line',
                 type: 'line',
                 source: 'diff-context',
-                paint: { 'line-color': '#cbd5e1', 'line-width': 1, 'line-opacity': 0.35 }
+                paint: { 'line-color': '#cbd5e1', 'line-width': 1.2, 'line-opacity': 0.42 }
             });
         }
+
+        const afterLabelFeats = [...g.added, ...g.modified]
+            .filter(it => Array.isArray(it.center) && it.center.length >= 2)
+            .map(it => ({
+                type: 'Feature',
+                properties: {
+                    label: it.changeKind === 'pill_moved'
+                        ? `AFTER: ${it.label || it.key}`
+                        : (it.changeKind === 'added' ? `+ ${it.label || it.key}` : `AFTER: ${it.label || it.key}`)
+                },
+                geometry: { type: 'Point', coordinates: it.center }
+            }));
+        const beforeLabelFeats = [
+            ...g.removed.filter(it => Array.isArray(it.center) && it.center.length >= 2).map(it => ({
+                type: 'Feature',
+                properties: { label: `− ${it.label || it.key}` },
+                geometry: { type: 'Point', coordinates: it.center }
+            })),
+            ...g.modified.filter(it => it.changeKind === 'pill_moved' && Array.isArray(it.fromCoord)).map(it => ({
+                type: 'Feature',
+                properties: { label: `BEFORE: ${it.label || it.key}` },
+                geometry: { type: 'Point', coordinates: it.fromCoord }
+            }))
+        ];
 
         map.addSource('diff-before', { type: 'geojson', data: { type: 'FeatureCollection', features: beforeFeats } });
         map.addSource('diff-after', { type: 'geojson', data: { type: 'FeatureCollection', features: afterFeats } });
         map.addSource('diff-arrows', { type: 'geojson', data: { type: 'FeatureCollection', features: arrowFeats } });
         map.addSource('diff-before-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: beforePts } });
         map.addSource('diff-after-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: afterPts } });
+        map.addSource('diff-before-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: beforeLabelFeats } });
+        map.addSource('diff-after-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: afterLabelFeats } });
 
         // Before (Red Dashed)
         map.addLayer({ id: 'diff-before-fill', type: 'fill', source: 'diff-before', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#f43f5e', 'fill-opacity': 0.22 } });
         map.addLayer({ id: 'diff-before-line', type: 'line', source: 'diff-before', paint: { 'line-color': '#f43f5e', 'line-width': 3, 'line-dasharray': [2, 1.5] } });
         map.addLayer({ id: 'diff-before-pt', type: 'circle', source: 'diff-before-pts', paint: { 'circle-radius': 7, 'circle-color': '#f43f5e', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
+        map.addLayer({
+            id: 'diff-before-lbl', type: 'symbol', source: 'diff-before-labels',
+            layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'], 'text-allow-overlap': true },
+            paint: { 'text-color': '#fda4af', 'text-halo-color': 'rgba(2, 6, 23, 0.94)', 'text-halo-width': 1.8 }
+        });
 
         // After (Bright Emerald)
         map.addLayer({ id: 'diff-after-fill', type: 'fill', source: 'diff-after', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#10b981', 'fill-opacity': 0.28 } });
         map.addLayer({ id: 'diff-after-line', type: 'line', source: 'diff-after', paint: { 'line-color': '#10b981', 'line-width': 3.5 } });
         map.addLayer({ id: 'diff-after-pt', type: 'circle', source: 'diff-after-pts', paint: { 'circle-radius': 8, 'circle-color': '#10b981', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } });
+        map.addLayer({
+            id: 'diff-after-lbl', type: 'symbol', source: 'diff-after-labels',
+            layout: { 'text-field': ['get', 'label'], 'text-size': 11.5, 'text-offset': [0, -1.4], 'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'], 'text-allow-overlap': true },
+            paint: { 'text-color': '#6ee7b7', 'text-halo-color': 'rgba(2, 6, 23, 0.95)', 'text-halo-width': 1.9 }
+        });
 
         // Shift Vectors (Amber Dashed)
         map.addLayer({ id: 'diff-arrow-line', type: 'line', source: 'diff-arrows', paint: { 'line-color': '#f59e0b', 'line-width': 3, 'line-dasharray': [2, 1.2] } });
@@ -319,8 +412,8 @@ function mountMapGeomVisualDiffMap(cr) {
         btn.addEventListener('click', () => {
             const mode = btn.dataset.geomMode;
             document.querySelectorAll('#cr-geom-mode-tabs [data-geom-mode]').forEach(b => b.classList.toggle('active', b.dataset.geomMode === mode));
-            setLayerVis(['diff-before-fill', 'diff-before-line', 'diff-before-pt'], mode === 'overlay' || mode === 'before');
-            setLayerVis(['diff-after-fill', 'diff-after-line', 'diff-after-pt'], mode === 'overlay' || mode === 'after');
+            setLayerVis(['diff-before-fill', 'diff-before-line', 'diff-before-pt', 'diff-before-lbl'], mode === 'overlay' || mode === 'before');
+            setLayerVis(['diff-after-fill', 'diff-after-line', 'diff-after-pt', 'diff-after-lbl'], mode === 'overlay' || mode === 'after');
             setLayerVis(['diff-arrow-line'], mode === 'overlay');
         });
     });
@@ -338,6 +431,469 @@ function mountMapGeomVisualDiffMap(cr) {
             btn.style.borderColor = '#10b981';
         });
     });
+}
+
+function pinDistanceMeters(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length < 2 || b.length < 2) return 0;
+    const lng1 = Number(a[0]), lat1 = Number(a[1]);
+    const lng2 = Number(b[0]), lat2 = Number(b[1]);
+    if (![lng1, lat1, lng2, lat2].every(Number.isFinite)) return 0;
+    const midLat = ((lat1 + lat2) / 2) * (Math.PI / 180);
+    const dx = (lng2 - lng1) * 111320 * Math.cos(midLat);
+    const dy = (lat2 - lat1) * 110540;
+    return Math.hypot(dx, dy);
+}
+
+function pinCompassDir(from, to) {
+    if (!Array.isArray(from) || !Array.isArray(to)) return '';
+    const dx = Number(to[0]) - Number(from[0]);
+    const dy = Number(to[1]) - Number(from[1]);
+    if (Math.hypot(dx, dy) < 1e-9) return '';
+    const deg = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+    return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+}
+
+function findNearestBuildingForPin(coord, overview) {
+    if (!Array.isArray(coord) || coord.length < 2) return null;
+    const bldgs = Array.isArray(overview?.buildings) ? overview.buildings : [];
+    let best = null;
+    for (const b of bldgs) {
+        const lng = Number(b.marker_lng);
+        const lat = Number(b.marker_lat);
+        if (!Number.isFinite(lng) || !Number.isFinite(lat) || (lng === 0 && lat === 0)) continue;
+        const d = pinDistanceMeters(coord, [lng, lat]);
+        if (!best || d < best.distM) {
+            best = { name: b.name || b.building_code || 'Campus Building', distM: Math.round(d) };
+        }
+    }
+    return best;
+}
+
+function getStationPinDiffInfo(cr, overview) {
+    const prev = parseJsonSafe(cr?.previous_json);
+    const next = parseJsonSafe(cr?.payload_json);
+    const bLng = Number(prev.kiosk_pin_lng);
+    const bLat = Number(prev.kiosk_pin_lat);
+    const aLng = Number(next.kiosk_pin_lng ?? prev.kiosk_pin_lng);
+    const aLat = Number(next.kiosk_pin_lat ?? prev.kiosk_pin_lat);
+    const hasBefore = Number.isFinite(bLng) && Number.isFinite(bLat) && (bLng !== 0 || bLat !== 0);
+    const hasAfter = Number.isFinite(aLng) && Number.isFinite(aLat) && (aLng !== 0 || aLat !== 0);
+    const beforeCoord = hasBefore ? [bLng, bLat] : null;
+    const afterCoord = hasAfter ? [aLng, aLat] : null;
+    const shiftM = (beforeCoord && afterCoord) ? Math.round(pinDistanceMeters(beforeCoord, afterCoord) * 10) / 10 : 0;
+    const direction = (beforeCoord && afterCoord && shiftM >= 0.3) ? pinCompassDir(beforeCoord, afterCoord) : '';
+    const beforeNear = beforeCoord ? findNearestBuildingForPin(beforeCoord, overview) : null;
+    const afterNear = afterCoord ? findNearestBuildingForPin(afterCoord, overview) : null;
+    return {
+        beforeCoord,
+        afterCoord,
+        hasPin: Boolean(beforeCoord || afterCoord),
+        pinMoved: Boolean(beforeCoord && afterCoord && shiftM >= 0.3),
+        shiftM,
+        direction,
+        beforeNear,
+        afterNear
+    };
+}
+
+function renderStationPinVisualDiffHtml(cr) {
+    const info = getStationPinDiffInfo(cr, lastOverviewData);
+    if (!info.hasPin) return '';
+    const isLight = document.body.dataset.theme === 'light';
+    const panelBg = isLight ? '#f8fafc' : 'rgba(9,16,28,0.88)';
+    const borderCol = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.20)';
+    const textMain = isLight ? '#0f172a' : '#f8fafc';
+    const textMuted = isLight ? '#475569' : '#94a3b8';
+    const fmtNear = (n) => n ? `Near <strong>${escapeHtml(n.name)}</strong> (~${n.distM} m away)` : 'Campus grounds';
+    const headline = info.pinMoved
+        ? `Kiosk "You Are Here" Pin Moved ${info.shiftM} m ${info.direction}`
+        : `Kiosk "You Are Here" Pin Location (Unchanged)`;
+
+    return `
+        <div style="border:1px solid ${borderCol}; border-radius:14px; overflow:hidden; background:${panelBg}; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:10px 14px; border-bottom:1px solid ${borderCol};">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="status-pill status-pill-live" style="font-size:11px;">Interactive Pin Map</span>
+                    <span style="font-size:13px; font-weight:800; color:${textMain};">${escapeHtml(headline)}</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <div class="cr-preview-mode-tabs" id="cr-pin-mode-tabs">
+                        <button type="button" class="cr-preview-mode-btn active" data-pin-mode="overlay">Overlay Diff</button>
+                        <button type="button" class="cr-preview-mode-btn" data-pin-mode="before">Before (Live)</button>
+                        <button type="button" class="cr-preview-mode-btn" data-pin-mode="after">After (Proposed)</button>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="cr-pin-fit-btn" style="padding:5px 10px; font-size:11.5px;">Fit Both Pins</button>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; padding:10px 14px; border-bottom:1px solid ${borderCol}; font-size:12px;">
+                <button type="button" id="cr-pin-zoom-before" style="text-align:left; padding:9px 12px; border-radius:10px; border:1px solid rgba(244,63,94,0.38); background:rgba(244,63,94,0.08); color:${textMain}; cursor:pointer;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:3px;">
+                        <span style="font-size:10.5px; font-weight:800; color:#f43f5e; letter-spacing:0.04em;">● BEFORE (CURRENT LIVE PIN)</span>
+                        <span style="font-size:11px; font-weight:700; color:#f43f5e;">Zoom →</span>
+                    </div>
+                    <div style="color:${textMain};">${fmtNear(info.beforeNear)}</div>
+                    ${info.beforeCoord ? `<div style="font-size:10.5px; color:${textMuted}; font-family:var(--font-mono); margin-top:2px;">${info.beforeCoord[1].toFixed(5)}°N, ${info.beforeCoord[0].toFixed(5)}°E</div>` : ''}
+                </button>
+                <button type="button" id="cr-pin-zoom-after" style="text-align:left; padding:9px 12px; border-radius:10px; border:1px solid rgba(16,185,129,0.45); background:rgba(16,185,129,0.10); color:${textMain}; cursor:pointer;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:3px;">
+                        <span style="font-size:10.5px; font-weight:800; color:#10b981; letter-spacing:0.04em;">● AFTER (PROPOSED PIN)</span>
+                        <span style="font-size:11px; font-weight:700; color:#10b981;">Zoom →</span>
+                    </div>
+                    <div style="color:${textMain};">${fmtNear(info.afterNear)}</div>
+                    ${info.afterCoord ? `<div style="font-size:10.5px; color:${textMuted}; font-family:var(--font-mono); margin-top:2px;">${info.afterCoord[1].toFixed(5)}°N, ${info.afterCoord[0].toFixed(5)}°E</div>` : ''}
+                </button>
+            </div>
+
+            <div style="position:relative; height:360px; background:#0b1322;">
+                <div id="cr-pin-diff-map" style="width:100%; height:360px;"></div>
+            </div>
+        </div>
+    `;
+}
+
+function mountStationPinVisualDiffMap(cr) {
+    destroyActiveGeomDiffMap();
+    const container = document.getElementById('cr-pin-diff-map');
+    if (!container || !window.mapboxgl) return;
+    const info = getStationPinDiffInfo(cr, lastOverviewData);
+    if (!info.hasPin) return;
+
+    const stationId = String(cr.station_id || PortalState.currentStation || 'lares').toLowerCase();
+    const tilePath = stationId === 'lares' ? '/api/tiles/{z}/{x}/{y}.png' : `/api/tiles/${stationId}/{z}/{x}/{y}.png`;
+    const initCenter = info.afterCoord || info.beforeCoord || [121.1665, 13.9585];
+
+    const map = new window.mapboxgl.Map({
+        container,
+        style: {
+            version: 8,
+            sources: {
+                'google-sat': { type: 'raster', tiles: ['https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'], tileSize: 256, maxzoom: 20 },
+                ...(stationId !== 'cares' ? {
+                    'station-drone': { type: 'raster', tiles: [tilePath], tileSize: 256, minzoom: 14, maxzoom: 21 }
+                } : {})
+            },
+            layers: [
+                { id: 'sat', type: 'raster', source: 'google-sat' },
+                ...(stationId !== 'cares' ? [{ id: 'drone', type: 'raster', source: 'station-drone' }] : [])
+            ]
+        },
+        center: initCenter,
+        zoom: 19
+    });
+    activeGeomDiffMap = map;
+    map.addControl(new window.mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
+
+    const makePinMarkerEl = (label, bg, ring) => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; pointer-events:none;';
+        wrap.innerHTML = `
+            <div style="padding:3px 8px; border-radius:999px; background:${bg}; color:#fff; font-size:10.5px; font-weight:800; letter-spacing:0.04em; box-shadow:0 4px 12px rgba(0,0,0,0.55); border:1.5px solid #fff; white-space:nowrap; margin-bottom:4px;">${label}</div>
+            <div style="width:18px; height:18px; border-radius:50%; background:${bg}; border:3px solid #fff; box-shadow:0 0 0 5px ${ring}, 0 4px 12px rgba(0,0,0,0.5);"></div>
+        `;
+        return wrap;
+    };
+
+    const beforeMarker = info.beforeCoord
+        ? new window.mapboxgl.Marker({ element: makePinMarkerEl('BEFORE (LIVE)', '#f43f5e', 'rgba(244,63,94,0.35)'), anchor: 'bottom' }).setLngLat(info.beforeCoord).addTo(map)
+        : null;
+    const afterMarker = info.afterCoord
+        ? new window.mapboxgl.Marker({ element: makePinMarkerEl('AFTER (PROPOSED)', '#10b981', 'rgba(16,185,129,0.38)'), anchor: 'bottom' }).setLngLat(info.afterCoord).addTo(map)
+        : null;
+
+    const fitPins = () => {
+        if (info.beforeCoord && info.afterCoord && info.pinMoved) {
+            const minX = Math.min(info.beforeCoord[0], info.afterCoord[0]);
+            const maxX = Math.max(info.beforeCoord[0], info.afterCoord[0]);
+            const minY = Math.min(info.beforeCoord[1], info.afterCoord[1]);
+            const maxY = Math.max(info.beforeCoord[1], info.afterCoord[1]);
+            map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 80, maxZoom: 19.8, duration: 450 });
+        } else {
+            map.flyTo({ center: initCenter, zoom: 19.4, duration: 400 });
+        }
+    };
+
+    map.on('load', () => {
+        // Add campus buildings & landmark names from overview so reviewers immediately recognize the location
+        addCampusBuildingContextToMap(map, lastOverviewData);
+
+        const arrowFeats = (info.beforeCoord && info.afterCoord && info.pinMoved)
+            ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [info.beforeCoord, info.afterCoord] } }]
+            : [];
+        map.addSource('pin-shift-line', { type: 'geojson', data: { type: 'FeatureCollection', features: arrowFeats } });
+        map.addLayer({
+            id: 'pin-shift-line-layer',
+            type: 'line',
+            source: 'pin-shift-line',
+            paint: { 'line-color': '#f59e0b', 'line-width': 3.5, 'line-dasharray': [2, 1.3] }
+        });
+        fitPins();
+    });
+
+    document.querySelectorAll('#cr-pin-mode-tabs [data-pin-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const mode = btn.dataset.pinMode;
+            document.querySelectorAll('#cr-pin-mode-tabs [data-pin-mode]').forEach(b => b.classList.toggle('active', b.dataset.pinMode === mode));
+            if (beforeMarker) beforeMarker.getElement().style.display = (mode === 'overlay' || mode === 'before') ? 'flex' : 'none';
+            if (afterMarker) afterMarker.getElement().style.display = (mode === 'overlay' || mode === 'after') ? 'flex' : 'none';
+            if (map.getLayer('pin-shift-line-layer')) {
+                map.setLayoutProperty('pin-shift-line-layer', 'visibility', mode === 'overlay' ? 'visible' : 'none');
+            }
+        });
+    });
+    document.getElementById('cr-pin-fit-btn')?.addEventListener('click', fitPins);
+    document.getElementById('cr-pin-zoom-before')?.addEventListener('click', () => {
+        if (info.beforeCoord) map.flyTo({ center: info.beforeCoord, zoom: 20, duration: 450 });
+    });
+    document.getElementById('cr-pin-zoom-after')?.addEventListener('click', () => {
+        if (info.afterCoord) map.flyTo({ center: info.afterCoord, zoom: 20, duration: 450 });
+    });
+}
+
+function getCrudSpatialDiffInfo(cr, overview, changedKeysSet) {
+    const table = String(cr?.target_table || '').toLowerCase();
+    const action = String(cr?.action || 'UPDATE').toUpperCase();
+    const prev = parseJsonSafe(cr?.previous_json);
+    const next = parseJsonSafe(cr?.payload_json);
+    const hasChanged = (...ks) => ks.some(k => changedKeysSet instanceof Set && changedKeysSet.has(k));
+
+    if (table === 'buildings') {
+        const bLng = Number(prev.marker_lng), bLat = Number(prev.marker_lat);
+        const aLng = Number(next.marker_lng ?? prev.marker_lng), aLat = Number(next.marker_lat ?? prev.marker_lat);
+        const beforePin = (Number.isFinite(bLng) && Number.isFinite(bLat) && (bLng !== 0 || bLat !== 0)) ? [bLng, bLat] : null;
+        const afterPin = (Number.isFinite(aLng) && Number.isFinite(aLat) && (aLng !== 0 || aLat !== 0)) ? [aLng, aLat] : null;
+        const shiftM = (beforePin && afterPin) ? Math.round(pinDistanceMeters(beforePin, afterPin) * 10) / 10 : 0;
+        const pinChanged = hasChanged('marker_lng', 'marker_lat') && shiftM >= 0.3;
+        const fpChanged = hasChanged('footprint_geojson');
+        if (!pinChanged && !fpChanged) return null;
+        const dir = pinChanged ? pinCompassDir(beforePin, afterPin) : '';
+        return {
+            kind: 'building_spatial',
+            headline: pinChanged
+                ? `Building Pin Moved ${shiftM} m ${dir}${fpChanged ? ' & Footprint Updated' : ''}`
+                : 'Building Footprint Boundary Updated',
+            beforePin,
+            afterPin,
+            pinChanged,
+            shiftM,
+            direction: dir,
+            beforeRings: extractGeoRings(prev.footprint_geojson),
+            afterRings: extractGeoRings(next.footprint_geojson || prev.footprint_geojson),
+            splitRings: [],
+            beforeLabel: prev.name || next.name || 'Before',
+            afterLabel: next.name || prev.name || 'After'
+        };
+    }
+
+    if (table === 'agricultural_plots') {
+        const isSplit = action === 'SPLIT';
+        const isMerge = action === 'MERGE';
+        const polyChanged = hasChanged('polygon_geojson', 'updated_parent_polygon_geojson', 'split_polygon_geojson', 'merged_polygon_geojson');
+        if (!isSplit && !isMerge && !polyChanged) return null;
+
+        const allPlots = Array.isArray(overview?.plots) ? overview.plots : [];
+        if (isSplit) {
+            const oldLabel = `${prev.plot_number || 'Original Plot'} — ${prev.zone_name || ''}`.trim();
+            const partALabel = `${next.updated_parent_plot_number || 'Remaining Plot A'} (${prev.zone_name || 'Parent'})`;
+            const partBLabel = `${next.split_plot_number || 'New Split Plot B'} — ${next.zone_name || 'New Plot'}`;
+            return {
+                kind: 'plot_split',
+                headline: `Plot Split: ${prev.plot_number || 'Combined Plot'} → ${next.updated_parent_plot_number || 'Plot A'} + ${next.split_plot_number || 'Plot B'}`,
+                beforeLabel: oldLabel,
+                afterLabel: partALabel,
+                splitLabel: partBLabel,
+                beforeRings: extractGeoRings(prev.polygon_geojson),
+                afterRings: extractGeoRings(next.updated_parent_polygon_geojson),
+                splitRings: extractGeoRings(next.split_polygon_geojson || next.polygon_geojson)
+            };
+        }
+        if (isMerge) {
+            const srcIds = Array.isArray(next.source_plot_ids) ? next.source_plot_ids.map(Number) : [];
+            const targetPlot = allPlots.find(p => Number(p.id) === Number(next.target_plot_id || cr.target_id)) || prev;
+            const srcPlots = srcIds.map(id => allPlots.find(p => Number(p.id) === id)).filter(Boolean);
+            const allSources = [targetPlot, ...srcPlots].filter(Boolean);
+            const srcNames = allSources.map(p => `${p.plot_number || p.plot_code || 'Plot'}${p.zone_name ? ` (${p.zone_name})` : ''}`);
+            const beforeRings = [];
+            allSources.forEach(p => extractGeoRings(p.polygon_geojson).forEach(r => beforeRings.push(r)));
+            const destLabel = `${next.merged_plot_number || targetPlot?.plot_number || 'Merged Plot'}${next.merged_zone_name ? ` — ${next.merged_zone_name}` : ''}`;
+            return {
+                kind: 'plot_merge',
+                headline: `Plot Merge: ${allSources.length} Plots Combined → ${next.merged_plot_number || destLabel}`,
+                sourceNames: srcNames,
+                beforeLabel: srcNames.join(' + '),
+                afterLabel: destLabel,
+                beforeRings,
+                afterRings: extractGeoRings(next.merged_polygon_geojson || next.polygon_geojson),
+                splitRings: []
+            };
+        }
+        return {
+            kind: 'plot_poly',
+            headline: `Plot Boundary Updated — ${next.plot_number || prev.plot_number || next.zone_name || 'Agricultural Plot'}`,
+            beforeLabel: prev.plot_number || prev.zone_name || 'Before',
+            afterLabel: next.plot_number || next.zone_name || 'After',
+            beforeRings: extractGeoRings(prev.polygon_geojson),
+            afterRings: extractGeoRings(next.polygon_geojson),
+            splitRings: []
+        };
+    }
+
+    return null;
+}
+
+function renderCrudSpatialVisualDiffHtml(cr, info) {
+    if (!info) return '';
+    const isLight = document.body.dataset.theme === 'light';
+    const panelBg = isLight ? '#f8fafc' : 'rgba(9,16,28,0.88)';
+    const borderCol = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.20)';
+    const textMain = isLight ? '#0f172a' : '#f8fafc';
+    const textMuted = isLight ? '#475569' : '#94a3b8';
+
+    let detailCards = '';
+    if (info.kind === 'plot_split') {
+        detailCards = `
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; padding:10px 14px; border-bottom:1px solid ${borderCol}; font-size:12px;">
+                <div style="padding:8px 11px; border-radius:9px; border:1px solid rgba(244,63,94,0.38); background:rgba(244,63,94,0.08); color:${textMain};">
+                    <div style="font-size:10px; font-weight:800; color:#f43f5e;">BEFORE (OLD COMBINED)</div>
+                    <strong style="display:block; margin-top:2px;">${escapeHtml(info.beforeLabel)}</strong>
+                </div>
+                <div style="padding:8px 11px; border-radius:9px; border:1px solid rgba(16,185,129,0.45); background:rgba(16,185,129,0.10); color:${textMain};">
+                    <div style="font-size:10px; font-weight:800; color:#10b981;">AFTER • REMAINING PLOT A</div>
+                    <strong style="display:block; margin-top:2px;">${escapeHtml(info.afterLabel)}</strong>
+                </div>
+                <div style="padding:8px 11px; border-radius:9px; border:1px solid rgba(56,189,248,0.45); background:rgba(56,189,248,0.10); color:${textMain};">
+                    <div style="font-size:10px; font-weight:800; color:#38bdf8;">AFTER • NEW SPLIT PLOT B</div>
+                    <strong style="display:block; margin-top:2px;">${escapeHtml(info.splitLabel)}</strong>
+                </div>
+            </div>
+        `;
+    } else if (info.kind === 'plot_merge') {
+        detailCards = `
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; padding:10px 14px; border-bottom:1px solid ${borderCol}; font-size:12px;">
+                <div style="padding:8px 11px; border-radius:9px; border:1px solid rgba(244,63,94,0.38); background:rgba(244,63,94,0.08); color:${textMain};">
+                    <div style="font-size:10px; font-weight:800; color:#f43f5e;">BEFORE • PLOTS BEING MERGED (${(info.sourceNames || []).length})</div>
+                    <div style="margin-top:3px; line-height:1.45;">${(info.sourceNames || []).map(n => `<span style="display:inline-block; margin-right:6px;">• <strong>${escapeHtml(n)}</strong></span>`).join('')}</div>
+                </div>
+                <div style="padding:8px 11px; border-radius:9px; border:1px solid rgba(16,185,129,0.45); background:rgba(16,185,129,0.10); color:${textMain};">
+                    <div style="font-size:10px; font-weight:800; color:#10b981;">AFTER • COMBINED PLOT</div>
+                    <strong style="display:block; margin-top:3px;">${escapeHtml(info.afterLabel)}</strong>
+                </div>
+            </div>
+        `;
+    }
+
+    return `
+        <div style="border:1px solid ${borderCol}; border-radius:14px; overflow:hidden; background:${panelBg}; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:10px 14px; border-bottom:1px solid ${borderCol};">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="status-pill status-pill-live" style="font-size:11px;">Aerial Boundary &amp; Pin Map</span>
+                    <span style="font-size:13px; font-weight:800; color:${textMain};">${escapeHtml(info.headline)}</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span style="font-size:11px; color:${textMuted};">Red Dashed = Before • Emerald = After${info.kind === 'plot_split' ? ' A • Blue = Split B' : ''}</span>
+                    <button type="button" class="btn btn-secondary btn-sm" id="cr-crud-spatial-fit-btn" style="padding:5px 10px; font-size:11.5px;">Fit Changes</button>
+                </div>
+            </div>
+            ${detailCards}
+            <div style="position:relative; height:340px; background:#0b1322;">
+                <div id="cr-crud-spatial-map" style="width:100%; height:340px;"></div>
+            </div>
+        </div>
+    `;
+}
+
+function mountCrudSpatialVisualDiffMap(cr, info) {
+    destroyActiveGeomDiffMap();
+    const container = document.getElementById('cr-crud-spatial-map');
+    if (!container || !window.mapboxgl || !info) return;
+
+    const stationId = String(cr.station_id || PortalState.currentStation || 'lares').toLowerCase();
+    const tilePath = stationId === 'lares' ? '/api/tiles/{z}/{x}/{y}.png' : `/api/tiles/${stationId}/{z}/{x}/{y}.png`;
+    const allPts = [];
+    const pushRings = (rings) => (rings || []).forEach(r => r.forEach(p => allPts.push(p)));
+    pushRings(info.beforeRings);
+    pushRings(info.afterRings);
+    pushRings(info.splitRings);
+    if (info.beforePin) allPts.push(info.beforePin);
+    if (info.afterPin) allPts.push(info.afterPin);
+    const defaultCenters = { lares: [121.1665, 13.9585], qares: [121.3713, 13.9432], rares: [121.3393, 14.5750], cares: [120.7850, 14.3150] };
+    const initCenter = allPts.length ? allPts[0] : (defaultCenters[stationId] || defaultCenters.lares);
+
+    const map = new window.mapboxgl.Map({
+        container,
+        style: {
+            version: 8,
+            sources: {
+                'google-sat': { type: 'raster', tiles: ['https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'], tileSize: 256, maxzoom: 20 },
+                ...(stationId !== 'cares' ? { 'station-drone': { type: 'raster', tiles: [tilePath], tileSize: 256, minzoom: 14, maxzoom: 21 } } : {})
+            },
+            layers: [
+                { id: 'sat', type: 'raster', source: 'google-sat' },
+                ...(stationId !== 'cares' ? [{ id: 'drone', type: 'raster', source: 'station-drone' }] : [])
+            ]
+        },
+        center: initCenter,
+        zoom: 18.8
+    });
+    activeGeomDiffMap = map;
+    map.addControl(new window.mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
+
+    const fitChanges = () => {
+        if (allPts.length >= 2) {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            allPts.forEach(p => {
+                if (p[0] < minX) minX = p[0];
+                if (p[1] < minY) minY = p[1];
+                if (p[0] > maxX) maxX = p[0];
+                if (p[1] > maxY) maxY = p[1];
+            });
+            if (Math.abs(maxX - minX) < 0.00012 && Math.abs(maxY - minY) < 0.00012) {
+                map.flyTo({ center: [(minX + maxX) / 2, (minY + maxY) / 2], zoom: 19.5, duration: 400 });
+            } else {
+                map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 64, maxZoom: 19.6, duration: 450 });
+            }
+        }
+    };
+
+    const ringsToFc = (rings, label) => ({
+        type: 'FeatureCollection',
+        features: (rings || []).filter(r => r.length >= 3).map(r => ({
+            type: 'Feature',
+            properties: { label: label || '' },
+            geometry: { type: 'Polygon', coordinates: [[...r, r[0]]] }
+        }))
+    });
+
+    map.on('load', () => {
+        addCampusBuildingContextToMap(map, lastOverviewData);
+        map.addSource('cs-before', { type: 'geojson', data: ringsToFc(info.beforeRings, info.beforeLabel) });
+        map.addSource('cs-after', { type: 'geojson', data: ringsToFc(info.afterRings, info.afterLabel) });
+        map.addSource('cs-split', { type: 'geojson', data: ringsToFc(info.splitRings, info.splitLabel) });
+
+        map.addLayer({ id: 'cs-before-fill', type: 'fill', source: 'cs-before', paint: { 'fill-color': '#f43f5e', 'fill-opacity': 0.18 } });
+        map.addLayer({ id: 'cs-before-line', type: 'line', source: 'cs-before', paint: { 'line-color': '#f43f5e', 'line-width': 3, 'line-dasharray': [2, 1.4] } });
+
+        map.addLayer({ id: 'cs-after-fill', type: 'fill', source: 'cs-after', paint: { 'fill-color': '#10b981', 'fill-opacity': 0.28 } });
+        map.addLayer({ id: 'cs-after-line', type: 'line', source: 'cs-after', paint: { 'line-color': '#10b981', 'line-width': 3.5 } });
+
+        map.addLayer({ id: 'cs-split-fill', type: 'fill', source: 'cs-split', paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.30 } });
+        map.addLayer({ id: 'cs-split-line', type: 'line', source: 'cs-split', paint: { 'line-color': '#38bdf8', 'line-width': 3.5 } });
+
+        if (info.pinChanged && info.beforePin && info.afterPin) {
+            map.addSource('cs-arrow', { type: 'geojson', data: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [info.beforePin, info.afterPin] } }] } });
+            map.addLayer({ id: 'cs-arrow-line', type: 'line', source: 'cs-arrow', paint: { 'line-color': '#f59e0b', 'line-width': 3.5, 'line-dasharray': [2, 1.3] } });
+            const mk = (txt, bg) => {
+                const el = document.createElement('div');
+                el.style.cssText = 'display:flex; flex-direction:column; align-items:center; pointer-events:none;';
+                el.innerHTML = `<div style="padding:2px 7px; border-radius:999px; background:${bg}; color:#fff; font-size:10px; font-weight:800; border:1.5px solid #fff; margin-bottom:3px; white-space:nowrap;">${txt}</div><div style="width:14px; height:14px; border-radius:50%; background:${bg}; border:2.5px solid #fff;"></div>`;
+                return el;
+            };
+            new window.mapboxgl.Marker({ element: mk('BEFORE', '#f43f5e'), anchor: 'bottom' }).setLngLat(info.beforePin).addTo(map);
+            new window.mapboxgl.Marker({ element: mk('AFTER', '#10b981'), anchor: 'bottom' }).setLngLat(info.afterPin).addTo(map);
+        }
+        fitChanges();
+    });
+    document.getElementById('cr-crud-spatial-fit-btn')?.addEventListener('click', fitChanges);
 }
 
 const STATION_TILE_BOUNDS = {
@@ -978,6 +1534,10 @@ function normalizeValueForDiff(key, rawVal) {
     if (['model_glb_url', 'model_glb_path', 'glb_path', 'model_url', 'image_webp_url', 'image_url'].includes(key)) {
         return s.split('?')[0].trim().toLowerCase();
     }
+    // Normalize JSON strings vs parsed objects/arrays so identical metadata isn't flagged as changed
+    if (typeof rawVal === 'string' && ((s.startsWith('[') && s.endsWith(']')) || (s.startsWith('{') && s.endsWith('}')))) {
+        try { return JSON.stringify(JSON.parse(s)); } catch (_) {}
+    }
     // Normalize numeric equivalence ("1" === 1, "121.16580" === "121.1658")
     if (/^-?\d+(\.\d+)?$/.test(s)) {
         const num = Number(s);
@@ -990,7 +1550,10 @@ const TECHNICAL_SKIP_KEYS = new Set([
     'id', 'images', 'offices', 'history', 'subPlots', 'submitForReview',
     'saveAsDraft', 'has_geometry', 'has_footprint', 'station_id', 'is_visible',
     'sort_order', 'base64_data', 'created_at', 'updated_at', 'model_exists',
-    'review_summary', 'building_code', 'plot_code'
+    'review_summary', 'building_code', 'plot_code',
+    'version', 'editing_locked', 'drone_offset_dx', 'drone_offset_dy',
+    'default_center_lng', 'default_center_lat', 'mbtiles_filename',
+    'require_publish_for_map_editors'
 ]);
 
 function buildDiffRows(cr) {
@@ -1010,7 +1573,12 @@ function buildDiffRows(cr) {
 
     const prev = parseJsonSafe(cr.previous_json);
     const next = parseJsonSafe(cr.payload_json);
-    const keys = Array.from(new Set([...Object.keys(prev), ...Object.keys(next)]))
+    const isUpdate = String(cr.action || 'UPDATE').toUpperCase() === 'UPDATE';
+    // On UPDATE, only diff keys actually submitted in payload_json so omitted DB columns never appear as false changes
+    const candidateKeys = isUpdate && Object.keys(next).length > 0
+        ? Object.keys(next)
+        : Array.from(new Set([...Object.keys(prev), ...Object.keys(next)]));
+    const keys = candidateKeys
         .filter(k => !TECHNICAL_SKIP_KEYS.has(k) && (next[k] !== undefined || prev[k] !== undefined));
 
     const rows = keys.map(key => {
@@ -1170,6 +1738,36 @@ function renderVisualDiffCardsHtml(rows, action) {
                         ${nSrc ? `<img src="${escapeHtml(nSrc)}" alt="New" style="height:64px; width:96px; object-fit:cover; border-radius:6px; border:1px solid rgba(255,255,255,0.2);">` : ''}
                         <span class="mono-code">${escapeHtml(d.afterVal || '(removed)')}</span>
                     </div>
+                </div>
+            `;
+        }
+
+        if (d.key === 'model_glb_url' || d.key === 'model_glb_path') {
+            const fmtModel = (v) => {
+                if (!v || v === '(blank / none)') return 'None (Procedural 3D Box)';
+                const base = String(v).split('/').pop().split('?')[0];
+                return `Authentic 3D Model (${base})`;
+            };
+            return `
+                <div class="bldg-diff-item">
+                    <div class="bldg-diff-field-label">3D Building Model</div>
+                    <div class="diff-box-past"><span class="diff-line-tag">− PAST</span>${escapeHtml(fmtModel(d.beforeVal))}</div>
+                    <div class="diff-box-changed"><span class="diff-line-tag">+ CHANGED</span>${escapeHtml(fmtModel(d.afterVal))}</div>
+                </div>
+            `;
+        }
+
+        if (d.key === 'source_plot_ids') {
+            const ids = Array.isArray(d.rawAfter) ? d.rawAfter : [];
+            const plots = Array.isArray(lastOverviewData?.plots) ? lastOverviewData.plots : [];
+            const names = ids.map(id => {
+                const p = plots.find(x => Number(x.id) === Number(id));
+                return p ? `${p.plot_number || p.plot_code} (${p.zone_name})` : `Plot #${id}`;
+            });
+            return `
+                <div class="bldg-diff-item">
+                    <div class="bldg-diff-field-label">Adjacent Plots Merged</div>
+                    <div class="diff-box-changed"><span class="diff-line-tag">+ MERGED</span>${escapeHtml(names.join(', ') || d.afterVal)}</div>
                 </div>
             `;
         }
@@ -1906,12 +2504,17 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
         const pinColor = b.pin_color || b.color || '#10b981';
         const bNum = b.building_num ?? '•';
         const bName = b.name || m.building_code || cr.target_id || 'Building Facility';
+        const isDeleteImg = String(cr.action || '').toUpperCase() === 'DELETE';
         const existingImgs = Array.isArray(b.images) ? b.images : [];
         const existingPrimary = existingImgs.find(im => Number(im.is_primary) === 1) || existingImgs[0] || null;
         const existingLiveSrc = normalizeImgSrc((existingPrimary && (existingPrimary.image_webp_url || existingPrimary.image_url)) || b.image_webp_url || b.image_url || '');
         const proposedSrc = normalizeImgSrc(m.image_webp_url || m.image_url || '');
-        const displaySrc = isAfter ? (proposedSrc || existingLiveSrc) : existingLiveSrc;
-        const photoLabel = isAfter ? (m.caption || 'Proposed New Photo') : ((existingPrimary && existingPrimary.caption) || 'Current Live Photo');
+        const displaySrc = isDeleteImg
+            ? (isAfter ? '' : (proposedSrc || existingLiveSrc))
+            : (isAfter ? (proposedSrc || existingLiveSrc) : existingLiveSrc);
+        const photoLabel = isDeleteImg
+            ? (isAfter ? 'Photo Removed from Gallery' : (m.caption || 'Photo Scheduled for Removal'))
+            : (isAfter ? (m.caption || 'Proposed New Photo') : ((existingPrimary && existingPrimary.caption) || 'Current Live Photo'));
         const visualLandmark = b.visual_landmark || 'Visual landmark guidance not yet entered.';
         const keyServices = b.key_services || 'Key services not yet entered.';
         const safeZoomTitle = `${bName} — ${photoLabel}`.replace(/'/g, "\\'");
@@ -1929,15 +2532,17 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
                             <div style="margin-top:5px;">${renderFacilityStatusBadge(b.facility_status || 'Existing')}</div>
                         </div>
                     </div>
-                    <div class="blp-hero-wrap${isAfter ? ' cr-field-updated' : ' cr-field-removed'}" style="height:210px; position:relative; padding:0;">
+                    <div class="blp-hero-wrap${isAfter ? (isDeleteImg ? ' cr-field-removed' : ' cr-field-updated') : ' cr-field-removed'}" style="height:210px; position:relative; padding:0;">
                         ${displaySrc
                 ? `<img src="${escapeHtml(displaySrc)}" alt="${escapeHtml(photoLabel)}" onclick="openCrPhotoLightbox('${escapeHtml(displaySrc)}', '${escapeHtml(safeZoomTitle)}', '${escapeHtml(safeBadge)}')" title="Click to enlarge photo" style="cursor:zoom-in; width:100%; height:100%; object-fit:cover; display:block;">`
-                : `<div class="ro-card-hero-empty">${SVG_ICONS.image}<span>No live photo uploaded yet</span></div>`}
+                : `<div class="ro-card-hero-empty">${SVG_ICONS.image}<span>${isDeleteImg && isAfter ? 'Photo will be removed from building gallery' : 'No live photo uploaded yet'}</span></div>`}
                         <div style="position:absolute; left:8px; right:8px; bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:6px; pointer-events:none;">
                             <span style="padding:3px 8px; border-radius:7px; background:rgba(2,6,23,0.84); color:#f8fafc; font-size:11px; font-weight:700;">${escapeHtml(photoLabel)}</span>
-                            ${isAfter
-                ? `<span class="cr-inline-upd-pill">${Number(m.is_primary) === 1 ? '+ New #1 Cover' : '+ New Photo #' + (existingImgs.length + 1)}</span>`
-                : `<span class="cr-inline-rem-pill">− Previous Photo</span>`}
+                            ${isDeleteImg
+                ? (isAfter ? `<span class="cr-inline-rem-pill">− REMOVED</span>` : `<span class="cr-inline-rem-pill">− SCHEDULED FOR REMOVAL</span>`)
+                : (isAfter
+                    ? `<span class="cr-inline-upd-pill">${Number(m.is_primary) === 1 ? '+ New #1 Cover' : '+ New Photo #' + (existingImgs.length + 1)}</span>`
+                    : `<span class="cr-inline-rem-pill">− Previous Photo</span>`)}
                         </div>
                     </div>
                     <div style="padding:8px 16px 14px;">
@@ -1956,7 +2561,13 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
     }
 
     if (table === 'building_offices') {
-        const parentName = ctx.building ? `${ctx.building.building_num ? '#' + ctx.building.building_num + ' ' : ''}${ctx.building.name}` : (m.building_code || '—');
+        const ownBldg = (lastOverviewData?.buildings || []).find(b => b.building_code === m.building_code) || ctx.building;
+        const parentName = ownBldg ? `${ownBldg.building_num ? '#' + ownBldg.building_num + ' ' : ''}${ownBldg.name}` : (m.building_code || '—');
+        const officeDescKey = (m.office_desc !== undefined || beforeData.office_desc !== undefined || afterData.office_desc !== undefined) ? 'office_desc' : 'description';
+        const officeNotesVal = m.office_desc ?? m.description ?? '';
+        const notesChanged = hasChanged('office_desc', 'description');
+        const orderChanged = hasChanged('display_order');
+        const parentChanged = hasChanged('building_code');
         return `
             <div>
                 ${headerPill}
@@ -1965,21 +2576,22 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
                         <div class="pin-live-circle" style="background:#10b981;">${SVG_ICONS.folder}</div>
                         <div style="min-width:0; flex:1;">
                             <div class="${updCls(hasChanged('office_name'))}" style="font-size:15px; font-weight:700; color:#f8fafc;">${renderHighlightedText('office_name', m.office_name || '(Empty / Not Created Yet)')} ${updTag(hasChanged('office_name'))}</div>
-                            <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">Parent Building: <strong style="color:#e2e8f0;">${escapeHtml(parentName)}</strong></div>
+                            <div class="${updCls(parentChanged)}" style="font-size:11.5px; color:#94a3b8; margin-top:2px;">Parent Building: <strong style="color:#e2e8f0;">${escapeHtml(parentName)}</strong> ${updTag(parentChanged)}</div>
                         </div>
                     </div>
                     <div style="padding:14px 16px;">
-                        <div class="${updCls(hasChanged('floor_or_room', 'room_number'))}" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px;">
+                        <div class="${updCls(hasChanged('floor_or_room', 'room_number', 'display_order'))}" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px;">
                             <span class="ro-floor-pill">Floor: ${escapeHtml(m.floor_or_room || 'Ground Floor')}</span>
                             ${m.room_number ? `<span class="ro-room-pill">${escapeHtml(m.room_number)}</span>` : '<span class="mono-code">No room #</span>'}
-                            ${updTag(hasChanged('floor_or_room', 'room_number'))}
+                            ${(orderChanged || m.display_order) ? `<span class="ro-room-pill">List Position #${Number(m.display_order || 1)}</span>` : ''}
+                            ${updTag(hasChanged('floor_or_room', 'room_number', 'display_order'))}
                         </div>
-                        <div class="blp-wf-card services${updCls(hasChanged('description'))}">
+                        <div class="blp-wf-card services${updCls(notesChanged)}">
                             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
-                                <span style="font-size:10.5px; font-weight:700; color:#86efac; letter-spacing:0.06em;">OFFICE ROLE & DIRECTORY NOTES</span>
-                                ${updTag(hasChanged('description'))}
+                                <span style="font-size:10.5px; font-weight:700; color:#86efac; letter-spacing:0.06em;">OFFICE ROLE &amp; DIRECTORY NOTES</span>
+                                ${updTag(notesChanged)}
                             </div>
-                            <div style="font-size:12px; color:#e2e8f0; line-height:1.45;">${renderHighlightedText('description', m.description || 'Displayed inside the parent building drawer on the 3D map.')}</div>
+                            <div style="font-size:12px; color:#e2e8f0; line-height:1.45;">${officeNotesVal ? renderHighlightedText(officeDescKey, officeNotesVal) : '<span style="color:#94a3b8;">No extra office notes entered.</span>'}</div>
                         </div>
                     </div>
                 </div>
@@ -1987,10 +2599,40 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
         `;
     }
 
-    if (table === 'agricultural_plots' || table === 'plot_subplots') {
+    if (table === 'plot_subplots') {
+        const parentPlot = ctx.plot || {};
+        const parentZoneTitle = parentPlot.zone_name
+            ? `${parentPlot.plot_number ? parentPlot.plot_number + ' • ' : ''}${parentPlot.zone_name}`
+            : 'Master Screenhouse Zone';
+        return `
+            <div>
+                ${headerPill}
+                <div class="bldg-live-preview-card" style="border-color:rgba(16,185,129,0.45);">
+                    <div class="blp-header">
+                        <div class="pin-live-circle" style="background:#10b981;">${SVG_ICONS.sprout}</div>
+                        <div style="min-width:0; flex:1;">
+                            <div class="${updCls(hasChanged('name'))}" style="font-size:15px; font-weight:700; color:#f8fafc;">${renderHighlightedText('name', m.name || 'Screenhouse Sub-Plot')} ${updTag(hasChanged('name'))}</div>
+                            <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">Inside Master Zone: <strong style="color:#6ee7b7;">${escapeHtml(parentZoneTitle)}</strong></div>
+                        </div>
+                    </div>
+                    <div style="padding:12px 16px 14px;">
+                        <div class="ro-plot-metrics-grid">
+                            <div class="${updCls(hasChanged('current_crop'))}"><span style="color:#94a3b8;">Planted Crop ${updTag(hasChanged('current_crop'))}</span><br><strong style="color:#4ade80;">${escapeHtml(m.current_crop || '—')}</strong></div>
+                            <div class="${updCls(hasChanged('tree_or_plant_count'))}"><span style="color:#94a3b8;">Plant / Tree Count ${updTag(hasChanged('tree_or_plant_count'))}</span><br><strong style="color:#f8fafc;">${m.tree_or_plant_count !== null && m.tree_or_plant_count !== undefined && m.tree_or_plant_count !== '' ? `${Number(m.tree_or_plant_count).toLocaleString()} plants` : '—'}</strong></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    if (table === 'agricultural_plots') {
         const plotColor = m.color || ctx.plot?.color || '#10b981';
         const imgSrc = normalizeImgSrc(m.image_webp_url || m.image_url || ctx.plot?.image_webp_url || '');
-        const shapeSvg = renderShapeSilhouetteSvg(m.polygon_geojson || m.updated_parent_polygon_geojson || ctx.plot?.polygon_geojson, {
+        const dispZoneName = (isAfter && m.merged_zone_name) || m.zone_name || m.name || ctx.plot?.zone_name || 'Agricultural Plot';
+        const dispPlotNum = (isAfter && (m.merged_plot_number || m.split_plot_number)) || m.plot_number || m.updated_parent_plot_number || m.plot_code || 'Plot';
+        const dispArea = (isAfter && m.merged_area_hectares !== undefined) ? m.merged_area_hectares : m.area_hectares;
+        const shapeSvg = renderShapeSilhouetteSvg(m.merged_polygon_geojson || m.polygon_geojson || m.updated_parent_polygon_geojson || ctx.plot?.polygon_geojson, {
             strokeColor: plotColor,
             fillColor: `${plotColor}44`,
             width: 56,
@@ -2003,19 +2645,19 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
                     <div class="blp-header">
                         <div class="pin-live-circle" style="background:${escapeHtml(plotColor)};">${SVG_ICONS.sprout}</div>
                         <div style="min-width:0; flex:1;">
-                            <div style="font-size:15px; font-weight:700; color:#f8fafc;">${escapeHtml(m.zone_name || m.name || ctx.plot?.zone_name || 'Agricultural Plot')}</div>
-                            <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">${escapeHtml(m.plot_number || m.updated_parent_plot_number || m.plot_code || 'Plot')}</div>
+                            <div style="font-size:15px; font-weight:700; color:#f8fafc;">${escapeHtml(dispZoneName)}</div>
+                            <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">${escapeHtml(dispPlotNum)}</div>
                             <div style="margin-top:5px;">${renderFacilityStatusBadge(m.facility_status || 'Existing')}</div>
                         </div>
                         ${shapeSvg ? `<div style="padding:3px; border-radius:8px; background:rgba(2,6,23,0.85); border:1px solid ${escapeHtml(plotColor)}66;" title="Plot Polygon Shape">${shapeSvg}</div>` : ''}
                     </div>
-                    ${imgSrc ? `<div class="blp-hero-wrap"><img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(m.zone_name || 'Plot')}"></div>` : ''}
+                    ${imgSrc ? `<div class="blp-hero-wrap"><img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(dispZoneName)}"></div>` : ''}
                     <div style="padding:12px 16px 14px;">
                         <div class="ro-plot-metrics-grid" style="margin-bottom:10px;">
                             <div class="${updCls(hasChanged('current_crop'))}"><span style="color:#94a3b8;">Planted Crop ${updTag(hasChanged('current_crop'))}</span><br><strong style="color:#4ade80;">${escapeHtml(m.current_crop || '—')}</strong></div>
                             <div class="${updCls(hasChanged('cycle_months', 'cropping_cycle'))}"><span style="color:#94a3b8;">Cropping Cycle ${updTag(hasChanged('cycle_months', 'cropping_cycle'))}</span><br><strong style="color:#f8fafc;">${escapeHtml(m.cycle_months || m.cropping_cycle || '—')}</strong></div>
                             <div class="${updCls(hasChanged('status'))}"><span style="color:#94a3b8;">Field Stage ${updTag(hasChanged('status'))}</span><br><strong style="color:#38bdf8;">${escapeHtml(m.status || 'Active')}</strong></div>
-                            <div class="${updCls(hasChanged('tree_or_plant_count', 'area_hectares'))}"><span style="color:#94a3b8;">Count / Area ${updTag(hasChanged('tree_or_plant_count', 'area_hectares'))}</span><br><strong style="color:#f8fafc;">${m.tree_or_plant_count ? `${Number(m.tree_or_plant_count).toLocaleString()} plants` : (m.area_hectares ? `${m.area_hectares} ha` : '—')}</strong></div>
+                            <div class="${updCls(hasChanged('tree_or_plant_count', 'area_hectares', 'merged_area_hectares'))}"><span style="color:#94a3b8;">Count / Area ${updTag(hasChanged('tree_or_plant_count', 'area_hectares', 'merged_area_hectares'))}</span><br><strong style="color:#f8fafc;">${m.tree_or_plant_count ? `${Number(m.tree_or_plant_count).toLocaleString()} plants` : (dispArea ? `${dispArea} ha` : '—')}</strong></div>
                         </div>
                         <div class="blp-wf-card visual${updCls(hasChanged('description'))}">
                             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
@@ -2031,19 +2673,28 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
     }
 
     if (table === 'stations') {
+        const pinCoord = (Number.isFinite(Number(m.kiosk_pin_lng)) && Number.isFinite(Number(m.kiosk_pin_lat)))
+            ? [Number(m.kiosk_pin_lng), Number(m.kiosk_pin_lat)]
+            : null;
+        const nearBldg = pinCoord ? findNearestBuildingForPin(pinCoord, lastOverviewData) : null;
+        const pinChanged = hasChanged('kiosk_pin_lng', 'kiosk_pin_lat');
         return `
             <div>
                 ${headerPill}
                 <div class="bldg-live-preview-card">
                     <div class="blp-header">
-                        <div class="pin-live-circle" style="background:#10b981;">${SVG_ICONS.pin}</div>
+                        <div class="pin-live-circle" style="background:${isAfter ? '#10b981' : '#f43f5e'};">${SVG_ICONS.pin}</div>
                         <div style="min-width:0; flex:1;">
                             <div style="font-size:15px; font-weight:700; color:#f8fafc;">${escapeHtml(m.full_name || m.name || ('DA-' + String(cr.station_id || 'lares').toUpperCase()))}</div>
                             <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">${escapeHtml(m.subtitle || '')} ${m.province ? '• ' + escapeHtml(m.province) : ''}</div>
                         </div>
                     </div>
                     <div style="padding:12px 16px 14px; font-size:12px; color:#e2e8f0; display:grid; gap:8px;">
-                        <div><strong>Kiosk "You Are Here" Pin:</strong> <span class="mono-id">[${m.kiosk_pin_lng ?? '—'}, ${m.kiosk_pin_lat ?? '—'}]</span></div>
+                        <div class="${updCls(pinChanged)}" style="${pinChanged ? 'padding:6px 8px; border-radius:8px;' : ''}">
+                            <strong>Kiosk "You Are Here" Pin:</strong>
+                            ${nearBldg ? `<span>Near <strong>${escapeHtml(nearBldg.name)}</strong> (~${nearBldg.distM} m away)</span>` : '<span>Campus grounds</span>'}
+                            ${pinCoord ? `<div style="font-size:11px; color:#94a3b8; font-family:var(--font-mono); margin-top:2px;">${pinCoord[1].toFixed(5)}°N, ${pinCoord[0].toFixed(5)}°E</div>` : ''}
+                        </div>
                         <div><strong>Camera Default:</strong> <span class="mono-code">Zoom ${m.default_zoom ?? '—'} • Pitch ${m.default_pitch ?? '—'}° • Bearing ${m.default_bearing ?? '—'}°</span></div>
                     </div>
                 </div>
@@ -2262,6 +2913,23 @@ function buildCrVisualCardThumbnail(cr) {
                     <span style="font-size:10px; color:#94a3b8; font-weight:600;">Aerial Visual Diff Ready</span>
                 </div>
                 <span class="cr-vc-action-pill" style="border-color:${g.accentColor}88; color:${g.accentColor};">MAP EDIT</span>
+            </div>
+        `;
+    }
+
+    if (table === 'stations') {
+        const info = getStationPinDiffInfo(cr, lastOverviewData);
+        const sub = info.pinMoved ? `Moved ${info.shiftM} m ${info.direction}` : 'Kiosk Pin & Settings';
+        return `
+            <div class="cr-vc-hero" onclick="openCrDiffModal(${cr.id})" title="Click to open Interactive Kiosk Pin Map Diff" style="background:linear-gradient(135deg, rgba(15,23,42,0.94), rgba(6,95,70,0.58));">
+                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:10px; text-align:center;">
+                    <div style="width:38px; height:38px; border-radius:11px; background:rgba(16,185,129,0.18); border:1px solid rgba(52,211,153,0.55); color:#34d399; display:flex; align-items:center; justify-content:center;">
+                        ${SVG_ICONS.pin}
+                    </div>
+                    <span style="font-size:11px; font-weight:800; color:#f8fafc; line-height:1.2;">"You Are Here" Pin</span>
+                    <span style="font-size:10px; color:#6ee7b7; font-weight:700;">${escapeHtml(sub)}</span>
+                </div>
+                <span class="cr-vc-action-pill" style="border-color:rgba(52,211,153,0.65); color:#34d399;">PIN MAP</span>
             </div>
         `;
     }
@@ -2900,6 +3568,10 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
 
     const crTableLower = String(cr.target_table || '').toLowerCase();
     const isMapGeometry = crTableLower === 'map_geometry';
+    const isStationPinDiff = crTableLower === 'stations' && getStationPinDiffInfo(cr, lastOverviewData).hasPin;
+    const crudSpatialInfo = (!isMapGeometry && !isStationPinDiff)
+        ? getCrudSpatialDiffInfo(cr, lastOverviewData, changedKeysSet)
+        : null;
     const geomInfo = isMapGeometry ? getGeomDiffSummary(cr) : null;
 
     const editableKeys = isMapGeometry ? [] : Object.keys(payloadObj)
@@ -2934,13 +3606,24 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
         </div>
     `) : '';
 
+    const mapEditorChecklists = {
+        roads: ['Walkway / Road Alignment', 'Building Entrance Pin Accuracy', 'Disconnected Path / Dead End', 'Building / Lot Overlap'],
+        trees: ['Tree Species / Scale', 'Tree Placement Accuracy', 'Blocking Walkway / Building', 'Missing or Extra Tree'],
+        pills: ['Pill Label Placement', 'Overlapping Another Label', 'Wrong Building Reference'],
+        plots: ['Plot Boundary Alignment', 'Overlap with Adjacent Plot', 'Plot Label / Number', 'Missing or Extra Polygon'],
+        buildings: ['Building Footprint Alignment', 'Building Shape / Size', 'Road / Lot Overlap', 'Missing or Extra Footprint']
+    };
     const reviewChecklistOptions = isMapGeometry
-        ? ['Building / Plot Alignment', 'Pill Label Placement', 'Road / Entrance Connection', 'Tree Placement / Scale', 'Missing or Extra Feature', 'Boundary Overlap']
-        : (crTableLower === 'agricultural_plots' || crTableLower === 'plot_subplots'
-            ? ['Plot / Zone Name', 'Planted Crop', 'Cropping Cycle', 'Growth Stage', 'Tree / Plant Count', 'Plot Description', 'Polygon Shape']
-            : (crTableLower === 'building_offices'
-                ? ['Office Name', 'Floor / Level', 'Room Number', 'Office Description']
-                : ['Photo / Crop', 'Photo Order (#1/#2)', 'Photo Caption', 'Building Name', 'Directory Description', 'How to Spot It', "What's Inside & Services", 'Facility Status', 'Map Position']));
+        ? (mapEditorChecklists[geomInfo?.editorType] || ['Building / Plot Alignment', 'Pill Label Placement', 'Road / Entrance Connection', 'Tree Placement / Scale', 'Missing or Extra Feature', 'Boundary Overlap'])
+        : (crTableLower === 'stations'
+            ? ['Kiosk "You Are Here" Pin Location', 'Walkway / Entrance Alignment', 'Station Name / Subtitle', 'Default Map Camera View']
+            : (crTableLower === 'plot_subplots'
+                ? ['Screenhouse Name', 'Planted Crop', 'Plant / Tree Count']
+                : (crTableLower === 'agricultural_plots'
+                    ? ['Plot / Zone Name', 'Planted Crop', 'Cropping Cycle', 'Growth Stage', 'Tree / Plant Count', 'Plot Description', 'Polygon / Split / Merge Shape']
+                    : (crTableLower === 'building_offices'
+                        ? ['Office Name', 'Parent Building', 'Floor / Level', 'Room Number', 'Office Description', 'Directory Order']
+                        : ['Photo / Crop', 'Photo Order (#1/#2)', 'Photo Caption', 'Building Name', 'Directory Description', 'How to Spot It', "What's Inside & Services", 'Facility Status', 'Map Position']))));
 
     const reviewDecisionHtml = canDecide ? `
         <div style="margin-top:18px; padding:14px 16px; border-radius:12px; background:rgba(245,158,11,0.08); border:1px solid rgba(251,191,36,0.32);">
@@ -3003,6 +3686,8 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
             ${isMapGeometry ? `
                 ${renderMapGeomVisualDiffHtml(cr)}
             ` : `
+                ${isStationPinDiff ? renderStationPinVisualDiffHtml(cr) : ''}
+                ${crudSpatialInfo ? renderCrudSpatialVisualDiffHtml(cr, crudSpatialInfo) : ''}
                 <div id="cr-aerial-locator-panel" hidden style="margin-bottom:14px;">
                     ${spatialMapHtml}
                 </div>
@@ -3053,6 +3738,10 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
             const navBtn = document.querySelector(`[data-tab="${geomInfo.editorTab}"]`);
             if (navBtn) navBtn.click();
         });
+    } else if (isStationPinDiff) {
+        setTimeout(() => mountStationPinVisualDiffMap(cr), 45);
+    } else if (crudSpatialInfo) {
+        setTimeout(() => mountCrudSpatialVisualDiffMap(cr, crudSpatialInfo), 45);
     }
 
     let crLocatorBound = false;

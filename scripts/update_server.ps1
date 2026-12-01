@@ -8,7 +8,10 @@
 #>
 $ErrorActionPreference = "Stop"
 
-Write-Host "`n=== iGUIDE Server Update ===" -ForegroundColor Cyan
+# Automatically switch to the iGUIDE repository root (parent of scripts/) regardless of current working directory
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $RepoRoot
+Write-Host "`n=== iGUIDE Server Update ($RepoRoot) ===" -ForegroundColor Cyan
 
 Write-Host "[1/4] Pulling latest code from GitHub (master)..." -ForegroundColor Yellow
 git pull origin master

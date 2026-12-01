@@ -128,6 +128,52 @@
                 cursor: not-allowed !important;
                 pointer-events: auto;
             }
+            .iguide-editor-modal-overlay {
+                position: fixed;
+                inset: 0;
+                z-index: 99999;
+                background: rgba(2, 6, 23, 0);
+                backdrop-filter: blur(0px);
+                -webkit-backdrop-filter: blur(0px);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 20px;
+                font-family: 'Inter', system-ui, -apple-system, sans-serif;
+                opacity: 0;
+                transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                            background-color 0.24s ease-out,
+                            backdrop-filter 0.24s ease-out;
+            }
+            .iguide-editor-modal-overlay.is-open {
+                opacity: 1;
+                background: rgba(2, 6, 23, 0.78);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+            }
+            .iguide-editor-modal-card {
+                width: 100%;
+                max-width: 460px;
+                border-radius: 16px;
+                box-shadow: 0 28px 64px rgba(0, 0, 0, 0.75);
+                overflow: hidden;
+                color: #f8fafc;
+                opacity: 0;
+                transform: scale(0.94) translateY(10px);
+                transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                            transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .iguide-editor-modal-overlay.is-open .iguide-editor-modal-card {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .iguide-editor-modal-overlay,
+                .iguide-editor-modal-card {
+                    transition-duration: 0.01ms !important;
+                    transform: none !important;
+                }
+            }
         `;
         document.head.appendChild(style);
     }
@@ -395,8 +441,86 @@
         return liveFallbackMsg;
     }
 
+    function openAnimatedEditorModal({
+        title = 'Confirm Action',
+        message = 'Are you sure you want to continue?',
+        confirmLabel = 'Confirm',
+        cancelLabel = 'Cancel',
+        danger = false,
+        accentMode = 'emerald', // 'emerald' | 'sky' | 'danger'
+        extraReviewBtn = false,
+        onChoice = null
+    } = {}) {
+        return new Promise((resolve) => {
+            ensureBannerStyles();
+            const existing = document.getElementById('iguide-editor-confirm-modal');
+            if (existing) existing.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'iguide-editor-confirm-modal';
+            overlay.className = 'iguide-editor-modal-overlay';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+
+            const isDanger = danger || accentMode === 'danger';
+            const isSky = !isDanger && accentMode === 'sky';
+            const accentBorder = isDanger ? 'rgba(244,63,94,0.45)' : (isSky ? 'rgba(56,189,248,0.45)' : 'rgba(52,211,153,0.45)');
+            const accentBg = isDanger ? 'rgba(244,63,94,0.14)' : (isSky ? 'rgba(14,165,233,0.14)' : 'rgba(16,185,129,0.14)');
+            const accentColor = isDanger ? '#fb7185' : (isSky ? '#38bdf8' : '#34d399');
+            const btnBg = isDanger ? 'linear-gradient(135deg,#e11d48,#be123c)' : 'linear-gradient(135deg,#10b981,#059669)';
+            const iconSvg = isDanger
+                ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
+                : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
+
+            overlay.innerHTML = `
+                <div class="iguide-editor-modal-card" style="background:linear-gradient(180deg, rgba(13,22,36,0.98) 0%, rgba(7,13,24,0.98) 100%); border:1px solid ${accentBorder};">
+                    <div style="padding:18px 20px 14px; display:flex; align-items:flex-start; gap:13px;">
+                        <div style="width:40px; height:40px; border-radius:11px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:${accentBg}; border:1px solid ${accentBorder}; color:${accentColor};">
+                            ${iconSvg}
+                        </div>
+                        <div style="flex:1; min-width:0;">
+                            <div style="font-size:15px; font-weight:700; color:#f8fafc; line-height:1.25;">${escapeHtml(title)}</div>
+                            <div style="font-size:12.5px; color:#cbd5e1; line-height:1.5; margin-top:6px;">${escapeHtml(message)}</div>
+                        </div>
+                    </div>
+                    <div style="padding:12px 20px 16px; display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; border-top:1px solid rgba(148,163,184,0.16); background:rgba(2,6,23,0.42);">
+                        <button type="button" id="iec-cancel-btn" style="padding:7px 14px; border-radius:8px; border:1px solid rgba(148,163,184,0.28); background:rgba(30,41,59,0.8); color:#e2e8f0; font-size:12.5px; font-weight:600; cursor:pointer;">${escapeHtml(cancelLabel)}</button>
+                        ${extraReviewBtn ? `<button type="button" id="iec-review-btn" style="padding:7px 14px; border-radius:8px; border:1px solid rgba(56,189,248,0.45); background:rgba(14,165,233,0.16); color:#7dd3fc; font-size:12.5px; font-weight:700; cursor:pointer;">Submit for Review</button>` : ''}
+                        <button type="button" id="iec-confirm-btn" style="padding:7px 16px; border-radius:8px; border:none; background:${btnBg}; color:#fff; font-size:12.5px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.28);">${escapeHtml(confirmLabel)}</button>
+                    </div>
+                </div>
+            `;
+
+            let settled = false;
+            const finish = (val, submitForReview = false) => {
+                if (settled) return;
+                settled = true;
+                if (typeof onChoice === 'function') onChoice(val, submitForReview);
+                document.removeEventListener('keydown', onKey);
+                overlay.classList.remove('is-open');
+                setTimeout(() => {
+                    if (overlay.parentNode) overlay.remove();
+                    resolve(val);
+                }, 200);
+            };
+            const onKey = (e) => {
+                if (e.key === 'Escape') finish(false, false);
+            };
+            document.addEventListener('keydown', onKey);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(false, false); });
+            document.body.appendChild(overlay);
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => overlay.classList.add('is-open'));
+            });
+            document.getElementById('iec-cancel-btn')?.addEventListener('click', () => finish(false, false));
+            document.getElementById('iec-review-btn')?.addEventListener('click', () => finish(true, true));
+            document.getElementById('iec-confirm-btn')?.addEventListener('click', () => finish(true, !extraReviewBtn));
+            document.getElementById(isDanger ? 'iec-cancel-btn' : 'iec-confirm-btn')?.focus();
+        });
+    }
+
     /**
-     * Branded iGUIDE confirmation popup shared across all 5 visual map editing tools.
+     * Branded iGUIDE smooth-transition confirmation popup shared across all 5 visual map editing tools.
      * Role-aware: GIS Editors submit for Station Reviewer approval; Super Admins can choose Submit for Review or Publish Live.
      * Returns Promise<boolean>.
      */
@@ -407,62 +531,44 @@
         cancelLabel = 'Cancel',
         danger = false
     } = {}) {
-        return new Promise((resolve) => {
-            const existing = document.getElementById('iguide-editor-confirm-modal');
-            if (existing) existing.remove();
-
-            const directPub = isDirectPublisher();
-            const resolvedTitle = directPub ? title : title.replace(/^Save\b/i, 'Submit');
-            const resolvedMsg = directPub
-                ? message
-                : `${message} Your changes will be queued for your Station Reviewer with a visual Before vs. After aerial diff before going live.`;
-            const resolvedConfirmLabel = directPub ? confirmLabel : 'Submit for Review →';
-
-            const overlay = document.createElement('div');
-            overlay.id = 'iguide-editor-confirm-modal';
-            overlay.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(2,6,23,0.78); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:20px; font-family:Inter,system-ui,-apple-system,sans-serif;';
-
-            const accentBorder = danger ? 'rgba(244,63,94,0.45)' : (directPub ? 'rgba(52,211,153,0.45)' : 'rgba(56,189,248,0.45)');
-            const accentBg = danger ? 'rgba(244,63,94,0.14)' : (directPub ? 'rgba(16,185,129,0.14)' : 'rgba(14,165,233,0.14)');
-            const accentColor = danger ? '#fb7185' : (directPub ? '#34d399' : '#38bdf8');
-            const btnBg = danger ? 'linear-gradient(135deg,#e11d48,#be123c)' : 'linear-gradient(135deg,#10b981,#059669)';
-            const iconSvg = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
-
-            overlay.innerHTML = `
-                <div style="width:100%; max-width:460px; background:linear-gradient(180deg, rgba(13,22,36,0.98) 0%, rgba(7,13,24,0.98) 100%); border:1px solid ${accentBorder}; border-radius:16px; box-shadow:0 28px 64px rgba(0,0,0,0.75); overflow:hidden; color:#f8fafc;">
-                    <div style="padding:18px 20px 14px; display:flex; align-items:flex-start; gap:13px;">
-                        <div style="width:40px; height:40px; border-radius:11px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:${accentBg}; border:1px solid ${accentBorder}; color:${accentColor};">
-                            ${iconSvg}
-                        </div>
-                        <div style="flex:1; min-width:0;">
-                            <div style="font-size:15px; font-weight:700; color:#f8fafc; line-height:1.25;">${escapeHtml(resolvedTitle)}</div>
-                            <div style="font-size:12.5px; color:#cbd5e1; line-height:1.5; margin-top:6px;">${escapeHtml(resolvedMsg)}</div>
-                        </div>
-                    </div>
-                    <div style="padding:12px 20px 16px; display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; border-top:1px solid rgba(148,163,184,0.16); background:rgba(2,6,23,0.42);">
-                        <button type="button" id="iec-cancel-btn" style="padding:7px 14px; border-radius:8px; border:1px solid rgba(148,163,184,0.28); background:rgba(30,41,59,0.8); color:#e2e8f0; font-size:12.5px; font-weight:600; cursor:pointer;">${escapeHtml(cancelLabel)}</button>
-                        ${directPub ? `<button type="button" id="iec-review-btn" style="padding:7px 14px; border-radius:8px; border:1px solid rgba(56,189,248,0.45); background:rgba(14,165,233,0.16); color:#7dd3fc; font-size:12.5px; font-weight:700; cursor:pointer;">Submit for Review</button>` : ''}
-                        <button type="button" id="iec-confirm-btn" style="padding:7px 16px; border-radius:8px; border:none; background:${btnBg}; color:#fff; font-size:12.5px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.28);">${escapeHtml(resolvedConfirmLabel)}</button>
-                    </div>
-                </div>
-            `;
-
-            const finish = (val, submitForReview = false) => {
+        const directPub = isDirectPublisher();
+        const resolvedTitle = directPub ? title : title.replace(/^Save\b/i, 'Submit');
+        const resolvedMsg = directPub
+            ? message
+            : `${message} Only your added, edited, or removed items will be queued for your Station Reviewer with a visual Before vs. After aerial diff before going live.`;
+        const resolvedConfirmLabel = directPub ? confirmLabel : 'Submit for Review →';
+        return openAnimatedEditorModal({
+            title: resolvedTitle,
+            message: resolvedMsg,
+            confirmLabel: resolvedConfirmLabel,
+            cancelLabel,
+            danger,
+            accentMode: danger ? 'danger' : (directPub ? 'emerald' : 'sky'),
+            extraReviewBtn: directPub,
+            onChoice: (val, submitForReview) => {
                 state.nextSubmitForReview = Boolean(val && submitForReview);
-                document.removeEventListener('keydown', onKey);
-                overlay.remove();
-                resolve(val);
-            };
-            const onKey = (e) => {
-                if (e.key === 'Escape') finish(false, false);
-            };
-            document.addEventListener('keydown', onKey);
-            overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(false, false); });
-            document.body.appendChild(overlay);
-            document.getElementById('iec-cancel-btn')?.addEventListener('click', () => finish(false, false));
-            document.getElementById('iec-review-btn')?.addEventListener('click', () => finish(true, true));
-            document.getElementById('iec-confirm-btn')?.addEventListener('click', () => finish(true, !directPub));
-            document.getElementById('iec-confirm-btn')?.focus();
+            }
+        });
+    }
+
+    /**
+     * Branded smooth-transition warning popup for non-save choices (Discard, Reset, Clear, Switch Station).
+     */
+    function confirmAction({
+        title = 'Confirm Action?',
+        message = 'Are you sure you want to continue?',
+        confirmLabel = 'Yes, Continue',
+        cancelLabel = 'Cancel',
+        danger = true
+    } = {}) {
+        return openAnimatedEditorModal({
+            title,
+            message,
+            confirmLabel,
+            cancelLabel,
+            danger,
+            accentMode: danger ? 'danger' : 'sky',
+            extraReviewBtn: false
         });
     }
 
@@ -517,6 +623,7 @@
         authFetch,
         broadcastSync,
         confirmSave,
+        confirmAction,
         refreshAuth: verifyCurrentToken
     };
 })(window);

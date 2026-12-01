@@ -3001,6 +3001,133 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
     // =========================================================================
     // 6. FACT-CHECKED DASHBOARD OVERVIEW & DISK ASSET SYNC
     // =========================================================================
+    async function ensureVisitorEventsTable() {
+        await query(`
+            CREATE TABLE IF NOT EXISTS visitor_events (
+                id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                station_id VARCHAR(32) NOT NULL,
+                event_type ENUM('visit', 'navigate') NOT NULL DEFAULT 'visit',
+                device_type ENUM('kiosk', 'mobile', 'desktop') NOT NULL DEFAULT 'desktop',
+                target_code VARCHAR(120) NULL,
+                target_name VARCHAR(180) NULL,
+                session_key VARCHAR(64) NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_ve_station_type_time (station_id, event_type, created_at),
+                INDEX idx_ve_dedupe (station_id, event_type, session_key, created_at),
+                INDEX idx_ve_target (station_id, event_type, target_code)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `);
+    }
+
+    // Public lightweight endpoint to log anonymous station visits & destination navigations
+    router.post('/analytics/event', async (req, res) => {
+        try {
+            await initReady;
+            const b = req.body || {};
+            const st = String(b.station_id || 'lares').trim().toLowerCase();
+            if (!VALID_STATIONS.has(st)) {
+                return res.status(400).json({ error: 'Invalid station_id' });
+            }
+            const eventType = b.event_type === 'navigate' ? 'navigate' : 'visit';
+            const deviceType = ['kiosk', 'mobile', 'desktop'].includes(String(b.device_type || '').toLowerCase())
+                ? String(b.device_type).toLowerCase()
+                : 'desktop';
+            const sessionKey = String(b.session_key || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+            if (!sessionKey) {
+                return res.status(400).json({ error: 'Missing session_key' });
+            }
+            const targetCode = eventType === 'navigate' ? String(b.target_code || '').trim().slice(0, 120) : null;
+            const targetName = eventType === 'navigate' ? String(b.target_name || targetCode || '').trim().slice(0, 180) : null;
+
+            await ensureVisitorEventsTable();
+
+            // Server-side dedupe: ignore duplicate visit pings for the same session + station within 30 minutes
+            if (eventType === 'visit') {
+                const existing = await query(
+                    `SELECT id FROM visitor_events
+                     WHERE station_id = ? AND event_type = 'visit' AND session_key = ?
+                       AND created_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)
+                     LIMIT 1`,
+                    [st, sessionKey]
+                );
+                if (existing && existing.length > 0) {
+                    return res.json({ success: true, deduplicated: true });
+                }
+            }
+
+            await query(
+                `INSERT INTO visitor_events (station_id, event_type, device_type, target_code, target_name, session_key)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [st, eventType, deviceType, targetCode, targetName, sessionKey]
+            );
+            res.json({ success: true, recorded: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    router.get('/admin/analytics/summary', authenticateSession, authorize('dashboard:view'), async (req, res) => {
+        const stationId = req.adminUser.stationScope !== 'all'
+            ? req.adminUser.stationScope
+            : (req.query.station || 'lares').toLowerCase();
+        try {
+            await ensureVisitorEventsTable();
+            const [totalsRows, deviceRows, topDestRows] = await Promise.all([
+                query(
+                    `SELECT
+                        SUM(event_type = 'visit') AS visits_all,
+                        SUM(event_type = 'visit' AND created_at >= CURDATE()) AS visits_today,
+                        SUM(event_type = 'visit' AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS visits_30d,
+                        SUM(event_type = 'navigate') AS nav_all,
+                        SUM(event_type = 'navigate' AND created_at >= CURDATE()) AS nav_today,
+                        SUM(event_type = 'navigate' AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS nav_30d
+                     FROM visitor_events
+                     WHERE station_id = ?`,
+                    [stationId]
+                ),
+                query(
+                    `SELECT device_type, COUNT(*) AS cnt
+                     FROM visitor_events
+                     WHERE station_id = ? AND event_type = 'visit'
+                     GROUP BY device_type`,
+                    [stationId]
+                ),
+                query(
+                    `SELECT target_code, MAX(target_name) AS target_name, COUNT(*) AS cnt
+                     FROM visitor_events
+                     WHERE station_id = ? AND event_type = 'navigate' AND target_code IS NOT NULL AND target_code <> ''
+                     GROUP BY target_code
+                     ORDER BY cnt DESC, target_name ASC
+                     LIMIT 6`,
+                    [stationId]
+                )
+            ]);
+            const t = (totalsRows && totalsRows[0]) || {};
+            const byDevice = { kiosk: 0, mobile: 0, desktop: 0 };
+            (deviceRows || []).forEach(r => {
+                const k = String(r.device_type || '').toLowerCase();
+                if (k in byDevice) byDevice[k] = Number(r.cnt || 0);
+            });
+            res.json({
+                stationId,
+                visitsToday: Number(t.visits_today || 0),
+                visits30d: Number(t.visits_30d || 0),
+                visitsAllTime: Number(t.visits_all || 0),
+                navigationsToday: Number(t.nav_today || 0),
+                navigations30d: Number(t.nav_30d || 0),
+                navigationsAllTime: Number(t.nav_all || 0),
+                byDevice,
+                topDestinations: (topDestRows || []).map(r => ({
+                    code: r.target_code,
+                    name: r.target_name || r.target_code,
+                    count: Number(r.cnt || 0)
+                }))
+            });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
     router.get('/admin/dashboard', authenticateSession, authorize('dashboard:view'), async (req, res) => {
         const stationId = req.adminUser.stationScope !== 'all'
             ? req.adminUser.stationScope

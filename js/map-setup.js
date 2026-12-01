@@ -1794,7 +1794,11 @@ export function syncLightingWithTime() {
     setLighting(preset);
 }
 
-setInterval(syncLightingWithTime, 60000);
+setInterval(() => {
+    if (!state.lightingMode || state.lightingMode === 'auto') {
+        syncLightingWithTime();
+    }
+}, 60000);
 
 export function toggleBuildings(btn) {
     state.buildingsVisible = !state.buildingsVisible;
@@ -1839,6 +1843,9 @@ export function toggleBuildings(btn) {
 
 export function toggleTrees(btn) {
     state.treesVisible = !state.treesVisible;
+    try {
+        localStorage.setItem('da_trees_visible', state.treesVisible ? 'true' : 'false');
+    } catch (e) { }
     if (btn) btn.classList.toggle('active', state.treesVisible);
     const chip = document.getElementById('chip-trees');
     if (chip && chip !== btn) chip.classList.toggle('active', state.treesVisible);
@@ -1893,6 +1900,9 @@ export function selectMapStyle(mode) {
 
     if (state.currentMapStyleMode === mode) return;
     state.currentMapStyleMode = mode;
+    try {
+        localStorage.setItem('da_map_style_mode', mode);
+    } catch (e) { }
 
     // Preserve current camera view angle, zoom, pitch, and bearing seamlessly
     const currentCenter = map.getCenter();

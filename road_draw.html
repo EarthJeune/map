@@ -1301,14 +1301,21 @@ map.on('load', () => {
     loadStationRoads(currentStation);
 });
 
-window.reloadFromOriginalBaseline = function() {
+window.reloadFromOriginalBaseline = async function() {
     const cfg = STATION_CONFIG[currentStation] || STATION_CONFIG.lares;
     if (cfg.pendingSurvey || !cfg.roadsEndpoint) {
         alert('DA-CARES (Naic) is pending field survey.');
         return;
     }
     const targetFile = cfg.roadsFile;
-    if (!confirm(`Discard all unsaved edits and reload original ${targetFile}?`)) return;
+    const ok = await IGuideEditorBridge.confirmAction({
+        title: 'Discard Unsaved Road Edits?',
+        message: `Are you sure you want to discard all unsaved local road edits and reload the live ${targetFile} network?`,
+        confirmLabel: 'Yes, Discard & Reload',
+        cancelLabel: 'Keep Editing',
+        danger: true
+    });
+    if (!ok) return;
     
     localStorage.removeItem('road_draw_autosave_' + currentStation);
     draw.deleteAll();
@@ -1338,8 +1345,8 @@ async function saveDirectlyToMap() {
     const targetFile = cfg.roadsFile;
     const targetEndpoint = cfg.roadsSaveApi;
     const confirmed = await IGuideEditorBridge.confirmSave({
-        title: 'Save Road & Entrance Network?',
-        message: `Are you sure you want to save ${data.features.length} road/entrance feature(s) for ${(currentStation || 'lares').toUpperCase()} to ${targetFile}?`,
+        title: 'Save Road & Entrance Changes?',
+        message: `Are you sure you want to submit your road & entrance edits for DA-${(currentStation || 'lares').toUpperCase()} (${targetFile})?`,
         confirmLabel: 'Yes, Save Network'
     });
     if (!confirmed) return;
@@ -1347,16 +1354,26 @@ async function saveDirectlyToMap() {
     btn.textContent = `Saving to ${targetFile}...`;
     btn.disabled = true;
     
-    // Auto-generate IDs
+    // Auto-generate collision-free IDs (never overwrite or duplicate existing road_1 / entrance_1 IDs)
+    const usedIds = new Set();
+    for (const f of data.features) {
+        if (f.properties && f.properties.id) usedIds.add(String(f.properties.id).trim());
+    }
     let roadCounter = 1;
     let entranceCounter = 1;
     for (const f of data.features) {
         if (!f.properties) f.properties = {};
         if (!f.properties.id) {
+            let candidate = '';
             if (f.geometry.type === 'Point') {
-                f.properties.id = (cfg.prefix || '') + 'entrance_' + entranceCounter++;
+                do { candidate = (cfg.prefix || '') + 'entrance_' + entranceCounter++; } while (usedIds.has(candidate));
             } else {
-                f.properties.id = (cfg.prefix || '') + 'road_' + roadCounter++;
+                do { candidate = (cfg.prefix || '') + 'road_' + roadCounter++; } while (usedIds.has(candidate));
+            }
+            f.properties.id = candidate;
+            usedIds.add(candidate);
+            if (f.id && typeof draw.setFeatureProperty === 'function') {
+                try { draw.setFeatureProperty(f.id, 'id', candidate); } catch (_) {}
             }
         }
         f.properties.station = currentStation;
@@ -1374,6 +1391,11 @@ async function saveDirectlyToMap() {
             } else if (res.queued) {
                 btn.textContent = `✅ Queued for Review (#${res.changeRequestId})`;
                 btn.style.background = '#0ea5e9';
+                // Clear local autosave & reload clean live roads so unapproved sketches aren't bundled into future submissions
+                try { localStorage.removeItem('road_draw_autosave_' + currentStation); } catch (_) {}
+                if (typeof window.loadStationRoads === 'function') {
+                    setTimeout(() => window.loadStationRoads(currentStation), 450);
+                }
             } else {
                 btn.textContent = `✅ Saved ${res.count} features to ${targetFile}!`;
                 btn.style.background = "#10b981";

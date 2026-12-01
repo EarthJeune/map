@@ -147,6 +147,7 @@ import {
     setLabelDisplayMode,
     setEnvironmentLighting
 } from './map-settings.js';
+import { trackStationVisit } from './visitor-analytics.js';
 
 import { selectStandaloneGate } from './markers.js';
 
@@ -434,7 +435,21 @@ export function syncDatabaseBootstrap(stationId = 'lares') {
                         STATIONS[st.station_id].sub = st.subtitle || STATIONS[st.station_id].sub;
                         STATIONS[st.station_id].fullName = st.full_name || STATIONS[st.station_id].fullName || STATIONS[st.station_id].sub;
                         STATIONS[st.station_id].province = st.province || STATIONS[st.station_id].province;
-                        STATIONS[st.station_id].status = st.status === 'live' ? 'active' : 'under_development';
+                        STATIONS[st.station_id].status = st.status === 'live'
+                            ? 'active'
+                            : (st.status === 'maintenance' ? 'maintenance' : 'under_development');
+                        if (Number.isFinite(Number(st.default_center_lng)) && Number.isFinite(Number(st.default_center_lat)) && (Number(st.default_center_lng) !== 0 || Number(st.default_center_lat) !== 0)) {
+                            STATIONS[st.station_id].center = [Number(st.default_center_lng), Number(st.default_center_lat)];
+                        }
+                        if (st.default_zoom !== null && st.default_zoom !== undefined && Number.isFinite(Number(st.default_zoom))) {
+                            STATIONS[st.station_id].zoom = Number(st.default_zoom);
+                        }
+                        if (st.default_pitch !== null && st.default_pitch !== undefined && Number.isFinite(Number(st.default_pitch))) {
+                            STATIONS[st.station_id].pitch = Number(st.default_pitch);
+                        }
+                        if (st.default_bearing !== null && st.default_bearing !== undefined && Number.isFinite(Number(st.default_bearing))) {
+                            STATIONS[st.station_id].bearing = Number(st.default_bearing);
+                        }
 
                         const parsedWelcome = parseJsonSafe(st.welcome_tags, null);
                         if (Array.isArray(parsedWelcome) && parsedWelcome.length > 0) {
@@ -891,6 +906,10 @@ export function syncDatabaseBootstrap(stationId = 'lares') {
                 if (typeof window.initPlotLayers === 'function') {
                     try { window.initPlotLayers(); } catch (e) {}
                 }
+            } else if (activeSt === 'rares' && Array.isArray(boot.plots)) {
+                if (typeof window.syncRARESPlotsFromDb === 'function') {
+                    try { window.syncRARESPlotsFromDb(boot.plots); } catch (e) {}
+                }
             }
 
             if (activeSt === 'lares') {
@@ -916,13 +935,17 @@ export function syncDatabaseBootstrap(stationId = 'lares') {
             // Refresh currently open building/plot drawer in-place without forcing reload
             const activeId = state.selectedBuildingId || window.selectedBuildingId;
             if (activeId) {
+                const allActivePlotZones = [
+                    ...FIELD_COMMODITY_ZONES,
+                    ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+                ];
                 const isPlotSelected = Boolean(window.selectedPlotZoneId && window.selectedPlotZoneId === activeId)
-                    || FIELD_COMMODITY_ZONES.some(z => z.id === activeId);
+                    || allActivePlotZones.some(z => z.id === activeId);
                 const desktopPanel = document.getElementById('building-panel');
                 if (desktopPanel && (desktopPanel.classList.contains('active') || desktopPanel.classList.contains('open'))) {
                     if (isPlotSelected) {
-                        const zMatch = FIELD_COMMODITY_ZONES.find(z => z.id === activeId);
-                        if (zMatch) showPlotPanel(zMatch.id);
+                        const zMatch = allActivePlotZones.find(z => z.id === activeId);
+                        if (zMatch) showPlotPanel(zMatch);
                         else closeBuildingPanel();
                     } else if (activeSt !== 'lares' || BUILDING_DIRECTORY.some(b => b.id === activeId)) {
                         showBuildingPanel(activeId, state.activeSearchedOffice || '');
@@ -933,7 +956,7 @@ export function syncDatabaseBootstrap(stationId = 'lares') {
                 const phoneBldgView = document.getElementById('phone-view-bldg');
                 if (phoneBldgView && (phoneBldgView.classList.contains('active') || state.phoneSheetCurrentView === 'bldg')) {
                     if (isPlotSelected) {
-                        const zMatch = FIELD_COMMODITY_ZONES.find(z => z.id === activeId);
+                        const zMatch = allActivePlotZones.find(z => z.id === activeId);
                         if (zMatch) showPhonePlotDetails(zMatch);
                         else closePhoneBuildingDetails();
                     } else if (activeSt !== 'lares' || BUILDING_DIRECTORY.some(b => b.id === activeId)) {
@@ -1242,6 +1265,7 @@ initOrbitControl();
 initMapSettings();
 initDroneCalibration();
 handleUrlParameters();
+setTimeout(() => trackStationVisit(state.currentStationId || 'lares'), 1200);
 
 // ============================================================
 // Window reflections for inline HTML onclick/oninput handlers

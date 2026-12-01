@@ -2193,11 +2193,15 @@ export function showPhoneBuildingDetails(buildingId, targetOffice = '') {
 
 export function showPhonePlotDetails(zoneOrId) {
 
+    const allZones = [
+        ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
+        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+    ];
     const zone = (typeof zoneOrId === 'object' && zoneOrId !== null)
 
         ? zoneOrId
 
-        : FIELD_COMMODITY_ZONES.find(z => z.id === zoneOrId);
+        : allZones.find(z => z.id === zoneOrId);
 
     if (!zone) return;
 

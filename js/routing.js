@@ -1879,10 +1879,12 @@ export function computeRouteFromKiosk(buildingId) {
 
     let zone = null;
 
-    if (!building && typeof FIELD_COMMODITY_ZONES !== 'undefined') {
-
-        zone = FIELD_COMMODITY_ZONES.find(z => z.id === buildingId);
-
+    if (!building) {
+        const allZones = [
+            ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
+            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+        ];
+        zone = allZones.find(z => z.id === buildingId) || null;
     }
 
     if (!building && !zone) return [kioskCoords, kioskCoords];
@@ -1932,15 +1934,19 @@ export function computeRouteFromKiosk(buildingId) {
 
         targetName = targetBuilding.name;
 
-    } else if (typeof FIELD_COMMODITY_ZONES !== 'undefined') {
+    } else {
 
-        const zone = FIELD_COMMODITY_ZONES.find(z => z.id === targetBuildingId);
+        const allZones = [
+            ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
+            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+        ];
+        const matchedZone = allZones.find(z => z.id === targetBuildingId);
 
-        if (zone) {
+        if (matchedZone) {
 
-            targetCoords = zone.centerCoords;
+            targetCoords = matchedZone.centerCoords || matchedZone.coords;
 
-            targetName = zone.name;
+            targetName = matchedZone.name;
 
         }
 
@@ -2035,8 +2041,12 @@ export function getDirections() {
     const building = (typeof getBuildingById === 'function') ? getBuildingById(targetId) : BUILDING_DIRECTORY.find(b => b.id === targetId);
     if (building) {
         targetName = building.name;
-    } else if (typeof FIELD_COMMODITY_ZONES !== 'undefined') {
-        const zone = FIELD_COMMODITY_ZONES.find(z => z.id === targetId);
+    } else {
+        const allZones = [
+            ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
+            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+        ];
+        const zone = allZones.find(z => z.id === targetId);
         if (zone) targetName = zone.name;
     }
     if (!targetName && targetId) {

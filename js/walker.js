@@ -12,6 +12,7 @@ import { getActiveStationDefaultView } from './data/stations.js';
 import { BUILDING_DIRECTORY, getBuildingById } from './data/buildings.js';
 
 import { state } from './data/state.js';
+import { trackDestinationNavigate } from './visitor-analytics.js';
 
 import { map } from './map-setup.js';
 
@@ -161,7 +162,7 @@ export function navigateTo(buildingId, targetOffice = '') {
 
     if (!building) return;
 
-
+    trackDestinationNavigate(state.currentStationId || 'lares', building.id, building.name);
 
     // Track active searched office in state
 

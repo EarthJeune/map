@@ -2145,9 +2145,15 @@ window.saveDirectlyToMap = async function() {
 
     if (currentStation === 'lares') {
         data = draw.getAll();
+        const usedIds = new Set(data.features.map(f => f.properties && f.properties.id ? String(f.properties.id).trim() : '').filter(Boolean));
         let unassignedCounter = 1;
         for (const f of data.features) {
-            if (!f.properties.id) f.properties.id = `building_${unassignedCounter++}`;
+            if (!f.properties.id) {
+                let cand = '';
+                do { cand = `building_${unassignedCounter++}`; } while (usedIds.has(cand));
+                f.properties.id = cand;
+                usedIds.add(cand);
+            }
             if (f.properties.height === undefined) f.properties.height = 5;
             if (f.properties.min_height === undefined) f.properties.min_height = 0;
             if (f.properties.id in CUSTOM_3D_BUILDINGS) f.properties.has_3d_model = true;
@@ -2156,10 +2162,16 @@ window.saveDirectlyToMap = async function() {
         localStorage.setItem('building_draw_autosave_lares', JSON.stringify(data));
     } else if (currentStation === 'rares') {
         data = draw.getAll();
+        const usedIds = new Set(data.features.map(f => f.properties && f.properties.id ? String(f.properties.id).trim() : '').filter(Boolean));
         let unassignedCounter = 1;
         for (const f of data.features) {
             const p = f.properties = f.properties || {};
-            if (!p.id) p.id = `rares_building_${unassignedCounter++}`;
+            if (!p.id) {
+                let cand = '';
+                do { cand = `rares_building_${unassignedCounter++}`; } while (usedIds.has(cand));
+                p.id = cand;
+                usedIds.add(cand);
+            }
             if (!p.name) p.name = p.id;
             if (p.height === undefined) p.height = 5;
             if (p.min_height === undefined) p.min_height = 0;
@@ -2171,10 +2183,16 @@ window.saveDirectlyToMap = async function() {
     } else {
         syncCurrentDrawToMaster();
         const allFeatures = Array.from(window.qaresMasterFeatures.values());
+        const usedIds = new Set(allFeatures.map(f => f.properties && f.properties.id ? String(f.properties.id).trim() : '').filter(Boolean));
         let unassignedCounter = 1;
         for (const f of allFeatures) {
             const p = f.properties = f.properties || {};
-            if (!p.id) p.id = `qares_facility_${unassignedCounter++}`;
+            if (!p.id) {
+                let cand = '';
+                do { cand = `qares_facility_${unassignedCounter++}`; } while (usedIds.has(cand));
+                p.id = cand;
+                usedIds.add(cand);
+            }
             if (!p.name) p.name = p.id;
             if (p.height === undefined) p.height = 5;
             if (p.min_height === undefined) p.min_height = 0;
@@ -2276,9 +2294,16 @@ window.exportData = function() {
 };
 
 // Reload from codebase
-window.reloadFromCodebase = function() {
+window.reloadFromCodebase = async function() {
     const cfg = STATION_CONFIG[currentStation];
-    if (confirm(`Discard any unsaved local edits and reload the original ${currentStation.toUpperCase()} building footprints from ${cfg.buildingsFile}?`)) {
+    const ok = await IGuideEditorBridge.confirmAction({
+        title: 'Discard Unsaved Footprint Edits?',
+        message: `Discard any unsaved local edits and reload the live DA-${currentStation.toUpperCase()} building footprints from ${cfg.buildingsFile}?`,
+        confirmLabel: 'Yes, Discard & Reload',
+        cancelLabel: 'Keep Editing',
+        danger: true
+    });
+    if (ok) {
         localStorage.removeItem('building_draw_autosave_' + currentStation);
         if (currentStation === 'qares') {
             window.qaresMasterFeatures.clear();

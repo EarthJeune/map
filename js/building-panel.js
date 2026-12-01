@@ -762,31 +762,18 @@ export function showPlotPanel(zoneId) {
 
 
 
-    const zone = (typeof FIELD_COMMODITY_ZONES !== 'undefined')
+    const allZones = [
+        ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
+        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+    ];
 
-
-
-        ? FIELD_COMMODITY_ZONES.find(z => 
-
-
-
-            z.id === zoneId || 
-
-
-
+    const zone = (typeof zoneId === 'object' && zoneId !== null)
+        ? zoneId
+        : allZones.find(z =>
+            z.id === zoneId ||
             (z.plotsList && z.plotsList.includes(Number(zoneId))) ||
-
-
-
             (z.subPlots && z.subPlots.some(sp => `plot_${sp.plotNum}` === zoneId || sp.plotNum == zoneId))
-
-
-
-          )
-
-
-
-        : null;
+        );
 
 
 
@@ -1730,9 +1717,13 @@ export function setDrawerHeroSubPlot(subPlotData, parentZone) {
 
 export function restoreDrawerHeroMaster(parentZone) {
     const zoneId = parentZone ? (parentZone.id || parentZone) : (state.selectedBuildingId || (typeof window !== 'undefined' && window.selectedBuildingId));
-    const zone = (typeof FIELD_COMMODITY_ZONES !== 'undefined')
-        ? FIELD_COMMODITY_ZONES.find(z => z.id === zoneId)
-        : null;
+    const allZones = [
+        ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
+        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+    ];
+    const zone = (parentZone && typeof parentZone === 'object' && parentZone.id)
+        ? parentZone
+        : allZones.find(z => z.id === zoneId);
 
     const imgArea = document.getElementById('bp-image-area');
     const placeholderEl = document.getElementById('bp-image-placeholder');
