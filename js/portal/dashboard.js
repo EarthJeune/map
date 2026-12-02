@@ -127,6 +127,16 @@ export async function renderDashboardTab(container) {
         apiFetch(`/api/admin/analytics/summary?station=${PortalState.currentStation}`).catch(() => null)
     ]);
 
+    const requests = Array.isArray(requestsRaw) ? requestsRaw : [];
+    PortalState.cachedStations = data.stations || [];
+    const c = data.counts || {};
+    const gov = data.governance || {};
+    const activeSt = PortalState.cachedStations.find(s => s.station_id === PortalState.currentStation) || {
+        name: `DA-${PortalState.currentStation.toUpperCase()}`,
+        province: 'CALABARZON',
+        status: 'under_development'
+    };
+
     const vStats = visitorStats || {
         visitsToday: 0, visits30d: 0, visitsAllTime: 0,
         navigationsToday: 0, navigations30d: 0, navigationsAllTime: 0,
@@ -169,16 +179,6 @@ export async function renderDashboardTab(container) {
             ` : `<div style="font-size:12px; color:var(--text-muted-aa); padding-top:4px;">Top navigated destinations will appear here as visitors tap "Get Directions" on the public 3D map.</div>`}
         </div>
     `;
-
-    const requests = Array.isArray(requestsRaw) ? requestsRaw : [];
-    PortalState.cachedStations = data.stations || [];
-    const c = data.counts || {};
-    const gov = data.governance || {};
-    const activeSt = PortalState.cachedStations.find(s => s.station_id === PortalState.currentStation) || {
-        name: `DA-${PortalState.currentStation.toUpperCase()}`,
-        province: 'CALABARZON',
-        status: 'under_development'
-    };
 
     const drafts = requests.filter(r => r.status === 'draft');
     const pendingRevs = requests.filter(r => r.status === 'pending');

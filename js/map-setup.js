@@ -1277,7 +1277,7 @@ export function applyFacilityStatusFilters() {
         }
 
         const qaresExtrudeFilter = showExisting
-            ? ['all', ['==', ['coalesce', ['get', 'filter_type'], ['get', 'category'], 'Buildings'], 'Buildings'], ['==', ['coalesce', ['get', 'facility_status'], 'Existing'], 'Existing']]
+            ? ['all', ['==', ['coalesce', ['get', 'filter_type'], ['get', 'category'], 'Buildings'], 'Buildings'], ['==', ['coalesce', ['get', 'facility_status'], 'Existing'], 'Existing'], ['!=', ['get', 'has_3d_model'], true]]
             : noMatchFilter;
         ['qares-footprints-3d', 'qares-footprints-roofs'].forEach(lid => {
             if (map.getLayer(lid)) map.setFilter(lid, qaresExtrudeFilter);

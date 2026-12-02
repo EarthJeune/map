@@ -85,6 +85,7 @@ test('Visitor Analytics & Map Display Settings Persistence wiring', () => {
     assert.ok(adminApi.includes("router.post('/analytics/event'"), 'POST /analytics/event missing');
     assert.ok(adminApi.includes("router.get('/admin/analytics/summary'"), 'GET /admin/analytics/summary missing');
     assert.ok(dashJs.includes('/api/admin/analytics/summary'), 'Dashboard analytics summary fetch missing');
+    assert.ok(dashJs.indexOf('const activeSt =') < dashJs.indexOf('escapeHtml(activeSt.name)'), 'activeSt must be declared before visitorPanelHtml uses activeSt.name');
     assert.ok(mapSetup.includes("state.lightingMode === 'auto'"), 'Lighting timer guard missing');
     assert.ok(mapSetup.includes("da_map_style_mode"), 'Map style persistence missing');
     assert.ok(mapSettings.includes('reapplySavedMapSettings'), 'Post-load map settings reapply missing');
@@ -136,4 +137,27 @@ test('Unsaved Editor Progress: Continue vs. Remove prompt wired across all 5 vis
         assert.ok(html.includes('IGuideEditorBridge.clearDraft('), `${file} must clear drafts via IGuideEditorBridge.clearDraft`);
         assert.ok(!/localStorage\.setItem\([^)]*autosave/i.test(html), `${file} must not silently write raw autosave keys bypassing IGuideEditorBridge`);
     }
+});
+
+test('Building Footprint Approval & Deduplication: newly drawn buildings INSERT into MySQL and colliding IDs are deduped', async () => {
+    const publishEngine = fs.readFileSync(path.join(rootDir, 'database', 'publish_engine.js'), 'utf8');
+    const serverJs = fs.readFileSync(path.join(rootDir, 'server.js'), 'utf8');
+    const drawHtml = fs.readFileSync(path.join(rootDir, 'draw.html'), 'utf8');
+
+    assert.ok(publishEngine.includes('async function syncDrawnBuildingsToDb('), 'publish_engine must define syncDrawnBuildingsToDb');
+    assert.ok(publishEngine.includes('insertMissing: editorType === \'buildings\''), 'publish_engine must INSERT newly drawn buildings on Reviewer approval');
+    assert.ok(publishEngine.includes('syncMetadata: editorType === \'buildings\''), 'publish_engine must sync customized names/colors on Reviewer approval');
+    assert.ok(publishEngine.includes('function dedupeGeoFeatureIds('), 'publish_engine must deduplicate colliding feature IDs');
+    assert.ok(serverJs.includes('reconcileStationBuildingsGeoJson(query, __dirname)'), 'server.js must reconcile saved QARES footprints into MySQL on startup');
+    assert.ok(drawHtml.includes('function generateUniqueStationBuildingId('), 'draw.html must generate collision-free station building IDs');
+
+    const { dedupeGeoFeatureIds } = await import('../../database/publish_engine.js');
+    const feats = [
+        { type: 'Feature', properties: { id: 'qares_facility_690', name: 'Fertilizer Storage' }, geometry: { type: 'Polygon', coordinates: [[[121.37, 13.94], [121.371, 13.94], [121.371, 13.941], [121.37, 13.94]]] } },
+        { type: 'Feature', properties: { id: 'qares_facility_690', name: 'Water Tank' }, geometry: { type: 'Polygon', coordinates: [[[121.372, 13.94], [121.373, 13.94], [121.373, 13.941], [121.372, 13.94]]] } }
+    ];
+    const deduped = dedupeGeoFeatureIds(feats, 'qares');
+    assert.equal(deduped, 1, 'Should detect and fix 1 colliding feature ID');
+    assert.equal(feats[0].properties.id, 'qares_facility_690');
+    assert.equal(feats[1].properties.id, 'qares_facility_690_2');
 });

@@ -743,7 +743,7 @@ function updateBuildingDropdown(station) {
         ];
 
         Promise.allSettled([
-            fetch('buildings.json').then(r => (r.ok ? r.json() : null)),
+            fetch('buildings.json?t=' + Date.now()).then(r => (r.ok ? r.json() : null)),
             fetch('/api/bootstrap?station=lares&t=' + Date.now()).then(r => (r.ok ? r.json() : null))
         ]).then(([bldgsRes, bootRes]) => {
             const data = bldgsRes.status === 'fulfilled' ? bldgsRes.value : null;
@@ -826,7 +826,7 @@ function updateBuildingDropdown(station) {
             })
             .catch(e => {});
     } else {
-        fetch('/api/qares/buildings')
+        fetch('/api/qares/buildings?t=' + Date.now())
             .then(r => r.json())
             .then(data => {
                 if (data && data.features && data.features.length > 0) {
@@ -1208,7 +1208,7 @@ map.on('load', () => {
     }, beforeDraw);
 
     // 2. LARES Building Footprints
-    fetch('buildings.json')
+    fetch('buildings.json?t=' + Date.now())
         .then(res => res.json())
         .then(data => {
             if (!map.getSource('buildings-footprints-source')) {

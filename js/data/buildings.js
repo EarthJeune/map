@@ -7377,6 +7377,70 @@ export const CUSTOM_3D_BUILDINGS = {
 
         stationId: 'rares'
 
+    },
+
+    'qares_facility_2': {
+
+        modelId: 'qares_guard_house_v1',
+
+        modelUrl: 'models/qares_guard_house.glb?v=1',
+
+        coords: [121.37123570, 13.94296210],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_3': {
+
+        modelId: 'qares_rp_vehicle_garage_v1',
+
+        modelUrl: 'models/qares_rp_vehicle_garage.glb?v=1',
+
+        coords: [121.37131955, 13.94308318],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'visitors_information_hub': {
+
+        modelId: 'qares_visitors_hub_v1',
+
+        modelUrl: 'models/qares_visitors_hub.glb?v=1',
+
+        coords: [121.37113874, 13.94306175],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_9': {
+
+        modelId: 'qares_conference_hall_v1',
+
+        modelUrl: 'models/qares_conference_hall.glb?v=1',
+
+        coords: [121.37179844, 13.94324557],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
     }
 
 };

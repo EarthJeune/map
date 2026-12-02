@@ -22,7 +22,7 @@ import { initAuthModule, completeAuthSession, logoutPortal, switchAuthView } fro
 import { initNotificationControls, startNotificationPolling, stopNotificationPolling, renderNotificationsTab, refreshNotifications, syncSidebarQueueBadges } from './notifications.js?v=374';
 import { initRoleSwitcher, syncRoleSwitcherUi } from './role-switcher.js?v=372';
 import { runRoleTransition } from './role-transition.js';
-import { renderDashboardTab } from './dashboard.js?v=376';
+import { renderDashboardTab } from './dashboard.js?v=377';
 import { renderPinTab } from './pin-station.js?v=377';
 import { renderBuildingsTab } from './buildings-crud.js?v=382';
 import { renderOfficesTab } from './offices-crud.js?v=375';

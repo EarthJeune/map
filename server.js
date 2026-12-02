@@ -118,6 +118,18 @@ pool.getConnection((err, connection) => {
                 connection.query(createColorsTable, (err2) => {
                     if (err2) console.error('Error creating building_colors table:', err2);
                     connection.release();
+                    reconcileStationBuildingsGeoJson(query, __dirname)
+                        .then(rep => {
+                            for (const [st, s] of Object.entries(rep || {})) {
+                                if (s.createdCodes.length > 0 || s.dedupedCount > 0) {
+                                    console.log(`[Startup Sync] Reconciled ${st.toUpperCase()} footprints -> MySQL: +${s.createdCodes.length} created, ${s.updatedCount} updated, ${s.dedupedCount} deduped.`);
+                                }
+                            }
+                            if (typeof adminApiRouter.invalidatePublicCache === 'function') {
+                                adminApiRouter.invalidatePublicCache('startup-reconcile');
+                            }
+                        })
+                        .catch(e => console.warn('[Startup Sync] Non-fatal station buildings reconcile warning:', e.message));
                 });
             } else {
                 console.error('Error creating table:', err);
@@ -143,7 +155,10 @@ const {
     bumpDataVersion,
     hasValidGeoGeometry,
     hasFiniteLngLat,
-    computeGeoCentroid
+    computeGeoCentroid,
+    dedupeGeoFeatureIds,
+    syncDrawnBuildingsToDb: syncDrawnBuildingsToDbCore,
+    reconcileStationBuildingsGeoJson
 } = require('./database/publish_engine');
 const adminApiRouter = createAdminApiRouter(pool, __dirname);
 
@@ -152,76 +167,13 @@ function computeGeometryCentroidLngLat(geometry) {
 }
 
 async function syncDrawnBuildingsToDb(stationId, features, actorEmail = 'draw.html') {
-    const summary = { createdCodes: [], updatedCount: 0, promotedVisibleCount: 0 };
+    let summary = { createdCodes: [], updatedCount: 0, promotedVisibleCount: 0, dedupedCount: 0 };
     if (!Array.isArray(features) || features.length === 0) return summary;
-    const validStatuses = new Set(['Existing', 'Under Construction', 'Proposed']);
     try {
-        for (const f of features) {
-            const p = (f && f.properties) || {};
-            const code = String(p.building_code || p.id || '').trim();
-            if (!code || !hasValidGeoGeometry(f.geometry)) continue;
-            const hasExplicitMc = Array.isArray(p.marker_coords) && p.marker_coords.length >= 2 && hasFiniteLngLat(p.marker_coords[0], p.marker_coords[1]);
-            const mc = hasExplicitMc
-                ? [Number(Number(p.marker_coords[0]).toFixed(8)), Number(Number(p.marker_coords[1]).toFixed(8))]
-                : computeGeoCentroid(f.geometry);
-            if (!mc) continue;
-
-            const fpJson = JSON.stringify(f.geometry);
-            const heightVal = (Number.isFinite(Number(p.height)) && Number(p.height) > 0) ? Number(p.height) : 5.0;
-            const bName = String(p.name || code).trim() || code;
-
-            const [existing] = await query(
-                `SELECT id, name, category, pin_color, roof_color, is_visible, footprint_geojson, marker_lng, marker_lat
-                 FROM buildings WHERE station_id = ? AND building_code = ? LIMIT 1`,
-                [stationId, code]
-            );
-
-            if (existing) {
-                const wasUnmappedDraft = Number(existing.is_visible) === 0
-                    && (!existing.footprint_geojson || !String(existing.footprint_geojson).trim())
-                    && !hasFiniteLngLat(existing.marker_lng, existing.marker_lat);
-                const nextVisible = wasUnmappedDraft ? 1 : Number(existing.is_visible ?? 1);
-                if (wasUnmappedDraft) summary.promotedVisibleCount++;
-
-                const nextName = (existing.name === code && bName !== code) ? bName : existing.name;
-                if (stationId === 'qares') {
-                    const nextCat = p.category || p.filter_type || existing.category || 'Buildings';
-                    const nextPin = p.color || p.user_color || existing.pin_color || '#ef4444';
-                    const nextRoof = p.roof_color || p.user_roof_color || existing.roof_color || '#334155';
-                    await query(
-                        `UPDATE buildings SET name = ?, category = ?, pin_color = ?, roof_color = ?, marker_lng = ?, marker_lat = ?, footprint_geojson = ?, height = ?, is_visible = ? WHERE id = ?`,
-                        [nextName, nextCat, nextPin, nextRoof, mc[0], mc[1], fpJson, heightVal, nextVisible, existing.id]
-                    );
-                } else {
-                    await query(
-                        `UPDATE buildings SET name = ?, marker_lng = ?, marker_lat = ?, footprint_geojson = ?, height = ?, is_visible = ? WHERE id = ?`,
-                        [nextName, mc[0], mc[1], fpJson, heightVal, nextVisible, existing.id]
-                    );
-                }
-                summary.updatedCount++;
-            } else {
-                const defaultSection = stationId === 'qares' ? 'Tiaong Compound' : (stationId === 'rares' ? 'Tanay Compound' : 'Compound');
-                const defaultPin = stationId === 'qares' ? '#ef4444' : (stationId === 'rares' ? '#22c55e' : '#10b981');
-                const bCat = String(p.category || p.filter_type || (stationId === 'qares' ? 'Buildings' : 'infrastructure')).trim();
-                const bType = String(p.type || p.type_label || (stationId === 'lares' ? 'Infrastructure Facility' : 'Station Facility')).trim();
-                const bPin = p.color || p.pin_color || defaultPin;
-                const bRoof = p.roof_color || p.roofColor || '#334155';
-                const bDesc = String(p.description || '').trim();
-                const isSub = (p.isSubPlot || /^plot1[78]_|^plot22_/.test(code)) ? 1 : 0;
-                const hasMkr = (p.hasMarker === false || isSub) ? 0 : 1;
-                const fStatus = validStatuses.has(p.facility_status) ? p.facility_status : 'Existing';
-
-                await query(
-                    `INSERT INTO buildings (
-                        station_id, building_code, building_num, name, category, type_label, section,
-                        icon, pin_color, roof_color, description, marker_lng, marker_lat,
-                        footprint_geojson, height, is_subplot, has_marker, is_visible, facility_status
-                    ) VALUES (?, ?, NULL, ?, ?, ?, ?, '🏢', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-                    [stationId, code, bName, bCat, bType, defaultSection, bPin, bRoof, bDesc, mc[0], mc[1], fpJson, heightVal, isSub, hasMkr, fStatus]
-                );
-                summary.createdCodes.push(code);
-            }
-        }
+        summary = await syncDrawnBuildingsToDbCore(query, stationId, features, {
+            syncMetadata: true,
+            insertMissing: true
+        });
 
         if (summary.createdCodes.length > 0 || summary.promotedVisibleCount > 0) {
             try {
@@ -904,6 +856,7 @@ app.post('/api/qares/buildings', ...requireDiskGeometryWrite('qares'), async (re
                 fs.copyFileSync(filePath, path.join(bDir, `qares_buildings_backup_${ts}.json`));
             } catch (e) {}
         }
+        dedupeGeoFeatureIds(data.features, 'qares');
         fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
         const syncRes = await syncDrawnBuildingsToDb('qares', data.features, req.adminUser?.email);
         console.log(`[QARES] Saved qares_buildings.json with ${data.features.length} buildings (+${syncRes.createdCodes.length} created in MySQL).`);

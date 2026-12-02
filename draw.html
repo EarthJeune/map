@@ -1853,14 +1853,34 @@ function openModalForFeature(f) {
     const currentName = f.properties.name || ((mysqlNamesByStation[currentStation] || {})[currentId]) || '';
     refreshUnmappedMysqlPicker();
 
+    function generateUniqueStationBuildingId(prefix) {
+        const used = new Set(Object.keys(mysqlNamesByStation[currentStation] || {}));
+        try {
+            const all = draw.getAll();
+            if (all && Array.isArray(all.features)) {
+                all.features.forEach(ft => {
+                    if (ft && ft.id !== pendingFeatureId && ft.properties && ft.properties.id) {
+                        used.add(String(ft.properties.id).trim());
+                    }
+                });
+            }
+        } catch (_) {}
+        let cand = `${prefix}${Date.now().toString(36).slice(-5)}`;
+        let n = 1;
+        while (used.has(cand)) {
+            cand = `${prefix}${Date.now().toString(36).slice(-5)}_${n++}`;
+        }
+        return cand;
+    }
+
     if (isQares) {
-        document.getElementById('qaresBuildingId').value = currentId || `qares_facility_${Date.now() % 1000}`;
+        document.getElementById('qaresBuildingId').value = currentId || generateUniqueStationBuildingId('qares_facility_');
         document.getElementById('qaresBuildingName').value = currentName || '';
         document.getElementById('qaresCategory').value = f.properties.category || f.properties.filter_type || qaresActiveFilter;
         window.onQaresCategoryChanged(document.getElementById('qaresCategory').value);
         window.selectQaresColorCode(f.properties.color_code || qaresActiveColor);
     } else if (isRares) {
-        document.getElementById('raresBuildingId').value = currentId || `rares_building_${Date.now() % 1000}`;
+        document.getElementById('raresBuildingId').value = currentId || generateUniqueStationBuildingId('rares_building_');
         document.getElementById('raresBuildingName').value = currentName || '';
     } else {
         const select = document.getElementById('buildingSelect');
@@ -1915,7 +1935,7 @@ window.confirmModal = function() {
         let colorDef = QARES_COLORS.red;
 
         if (isQares) {
-            buildingId = document.getElementById('qaresBuildingId').value.trim() || `qares_facility_${Date.now() % 1000}`;
+            buildingId = document.getElementById('qaresBuildingId').value.trim() || `qares_facility_${Date.now().toString(36).slice(-5)}`;
             buildingName = document.getElementById('qaresBuildingName').value.trim() || buildingId;
             category = document.getElementById('qaresCategory').value;
             colorKey = document.getElementById('qaresColorCode').value || qaresActiveColor || 'red';

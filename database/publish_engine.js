@@ -263,6 +263,9 @@ async function applyCrudOperation(execQuery, rootDir, { stationId, targetTable, 
                 await execQuery(`DELETE FROM building_images WHERE station_id = ? AND building_code = ?`, [row.station_id, row.building_code]);
                 await execQuery(`DELETE FROM building_offices WHERE station_id = ? AND building_code = ?`, [row.station_id, row.building_code]);
                 await execQuery(`DELETE FROM buildings WHERE id = ?`, [row.id]);
+                try {
+                    removeBuildingFromGeoJsonFile(rootDir, row.station_id, row.building_code);
+                } catch (_) {}
             }
         } else {
             const whereById = /^\d+$/.test(String(targetId));
@@ -736,6 +739,10 @@ async function applyCrudOperation(execQuery, rootDir, { stationId, targetTable, 
             }
         } catch (_) {}
 
+        if (editorType === 'buildings') {
+            dedupeGeoFeatureIds(geo.features, st);
+        }
+
         fs.writeFileSync(absFile, JSON.stringify(geo, null, 2), 'utf8');
 
         // For DA-LARES buildings/pills, also update LARES_DRAWINGS inside js/data/buildings.js
@@ -755,22 +762,14 @@ async function applyCrudOperation(execQuery, rootDir, { stationId, targetTable, 
             }
         }
 
-        // Sync updated building footprints & marker_coords to MySQL buildings table
+        // Sync updated & newly drawn building footprints, metadata & marker_coords to MySQL buildings table
         if (editorType === 'buildings' || editorType === 'pills') {
-            for (const f of geo.features) {
-                const p = (f && f.properties) || {};
-                const code = String(p.building_code || p.id || '').trim();
-                if (!code || !hasValidGeoGeometry(f.geometry)) continue;
-                const hasMc = Array.isArray(p.marker_coords) && p.marker_coords.length >= 2 && hasFiniteLngLat(p.marker_coords[0], p.marker_coords[1]);
-                const mc = hasMc
-                    ? [Number(Number(p.marker_coords[0]).toFixed(8)), Number(Number(p.marker_coords[1]).toFixed(8))]
-                    : computeGeoCentroid(f.geometry);
-                if (!mc) continue;
-                await execQuery(
-                    `UPDATE buildings SET marker_lng = ?, marker_lat = ?, footprint_geojson = ? WHERE station_id = ? AND building_code = ?`,
-                    [mc[0], mc[1], JSON.stringify(f.geometry), st, code]
-                );
-            }
+            const syncRes = await syncDrawnBuildingsToDb(execQuery, st, geo.features, {
+                syncMetadata: editorType === 'buildings',
+                insertMissing: editorType === 'buildings'
+            });
+            resultMeta.createdCodes = syncRes.createdCodes;
+            resultMeta.updatedCount = syncRes.updatedCount;
         }
         resultMeta.filePath = relFile;
         resultMeta.featureCount = geo.features.length;
@@ -859,12 +858,212 @@ async function reconcileDiskAssets(query, rootDir) {
     return { inserted, skipped, totalScanned: files.length };
 }
 
+/**
+ * Ensure every feature in a building FeatureCollection has a unique properties.id / building_code.
+ * Prevents random-ID collisions (e.g. Date.now() % 1000) from overwriting another building in MySQL.
+ */
+function dedupeGeoFeatureIds(features, stationId = 'qares') {
+    if (!Array.isArray(features)) return 0;
+    const used = new Set();
+    let changed = 0;
+    const prefix = stationId === 'qares' ? 'qares_facility_' : (stationId === 'rares' ? 'rares_building_' : 'building_');
+
+    for (const f of features) {
+        if (!f || typeof f !== 'object') continue;
+        if (!f.properties || typeof f.properties !== 'object') f.properties = {};
+        const p = f.properties;
+        const rawCode = String(p.building_code || p.id || '').trim();
+        if (!rawCode) continue;
+
+        if (!used.has(rawCode)) {
+            used.add(rawCode);
+            continue;
+        }
+        // Collision detected: assign a deterministic, human-readable unique suffix
+        let suffix = 2;
+        let nextCode = `${rawCode}_${suffix}`;
+        while (used.has(nextCode)) {
+            suffix++;
+            nextCode = `${rawCode}_${suffix}`;
+        }
+        if (!nextCode.startsWith(prefix) && rawCode.startsWith(prefix)) {
+            nextCode = `${rawCode}_${suffix}`;
+        }
+        p.id = nextCode;
+        if (p.building_code) p.building_code = nextCode;
+        used.add(nextCode);
+        changed++;
+    }
+    return changed;
+}
+
+/**
+ * Remove a deleted building's polygon from its station's disk GeoJSON file so
+ * startup reconciliation does not resurrect buildings deleted via Admin Portal.
+ */
+function removeBuildingFromGeoJsonFile(rootDir, stationId, buildingCode) {
+    if (!rootDir || !stationId || !buildingCode) return false;
+    const st = String(stationId).toLowerCase();
+    const relFile = st === 'qares'
+        ? 'qares_buildings.json'
+        : (st === 'rares' ? 'rares_buildings.json' : (st === 'lares' ? 'buildings.json' : null));
+    if (!relFile) return false;
+    const absPath = path.join(rootDir, relFile);
+    if (!fs.existsSync(absPath)) return false;
+    const geo = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+    if (!geo || !Array.isArray(geo.features)) return false;
+    const before = geo.features.length;
+    geo.features = geo.features.filter(f => {
+        const p = (f && f.properties) || {};
+        const code = String(p.building_code || p.id || '').trim();
+        return code !== String(buildingCode).trim();
+    });
+    if (geo.features.length === before) return false;
+    fs.writeFileSync(absPath, JSON.stringify(geo, null, 2), 'utf8');
+    return true;
+}
+
+/**
+ * Upsert drawn building footprints (from direct editor save, Reviewer approval, or startup reconciliation)
+ * into the MySQL `buildings` table so newly drawn facilities (e.g. SPIS #1-#3, Automated Weather Station,
+ * Staff Houses, Storage Buildings) immediately appear on the live 3D map, directory, and Admin Portal.
+ */
+async function syncDrawnBuildingsToDb(execQuery, stationId, features, opts = {}) {
+    const summary = { createdCodes: [], updatedCount: 0, promotedVisibleCount: 0, dedupedCount: 0 };
+    if (!Array.isArray(features) || features.length === 0) return summary;
+    const st = String(stationId || 'lares').toLowerCase();
+    const syncMetadata = opts.syncMetadata !== false;
+    const insertMissing = opts.insertMissing !== false;
+    const validStatuses = new Set(['Existing', 'Under Construction', 'Proposed']);
+
+    summary.dedupedCount = dedupeGeoFeatureIds(features, st);
+
+    for (const f of features) {
+        const p = (f && f.properties) || {};
+        const code = String(p.building_code || p.id || '').trim();
+        if (!code || !hasValidGeoGeometry(f.geometry)) continue;
+        const hasExplicitMc = Array.isArray(p.marker_coords) && p.marker_coords.length >= 2 && hasFiniteLngLat(p.marker_coords[0], p.marker_coords[1]);
+        const mc = hasExplicitMc
+            ? [Number(Number(p.marker_coords[0]).toFixed(8)), Number(Number(p.marker_coords[1]).toFixed(8))]
+            : computeGeoCentroid(f.geometry);
+        if (!mc) continue;
+
+        const fpJson = JSON.stringify(f.geometry);
+        const heightVal = (Number.isFinite(Number(p.height)) && Number(p.height) > 0) ? Number(p.height) : 5.0;
+        const bName = String(p.name || code).trim() || code;
+
+        const [existing] = await execQuery(
+            `SELECT id, name, category, pin_color, roof_color, is_visible, footprint_geojson, marker_lng, marker_lat
+             FROM buildings WHERE station_id = ? AND building_code = ? LIMIT 1`,
+            [st, code]
+        );
+
+        if (existing) {
+            const wasUnmappedDraft = Number(existing.is_visible) === 0
+                && (!existing.footprint_geojson || !String(existing.footprint_geojson).trim())
+                && !hasFiniteLngLat(existing.marker_lng, existing.marker_lat);
+            const nextVisible = wasUnmappedDraft ? 1 : Number(existing.is_visible ?? 1);
+            if (wasUnmappedDraft) summary.promotedVisibleCount++;
+
+            if (!syncMetadata) {
+                await execQuery(
+                    `UPDATE buildings SET marker_lng = ?, marker_lat = ?, footprint_geojson = ?, is_visible = ? WHERE id = ?`,
+                    [mc[0], mc[1], fpJson, nextVisible, existing.id]
+                );
+            } else if (st === 'qares') {
+                const nextName = (bName && bName !== code) ? bName : existing.name;
+                const nextCat = p.category || p.filter_type || existing.category || 'Buildings';
+                const nextPin = p.color || p.user_color || existing.pin_color || '#ef4444';
+                const nextRoof = p.roof_color || p.user_roof_color || existing.roof_color || '#334155';
+                await execQuery(
+                    `UPDATE buildings SET name = ?, category = ?, pin_color = ?, roof_color = ?, marker_lng = ?, marker_lat = ?, footprint_geojson = ?, height = ?, is_visible = ? WHERE id = ?`,
+                    [nextName, nextCat, nextPin, nextRoof, mc[0], mc[1], fpJson, heightVal, nextVisible, existing.id]
+                );
+            } else {
+                const nextName = (existing.name === code && bName !== code) ? bName : existing.name;
+                await execQuery(
+                    `UPDATE buildings SET name = ?, marker_lng = ?, marker_lat = ?, footprint_geojson = ?, height = ?, is_visible = ? WHERE id = ?`,
+                    [nextName, mc[0], mc[1], fpJson, heightVal, nextVisible, existing.id]
+                );
+            }
+            summary.updatedCount++;
+        } else if (insertMissing) {
+            const defaultSection = st === 'qares' ? 'Tiaong Compound' : (st === 'rares' ? 'Tanay Compound' : 'Compound');
+            const defaultPin = st === 'qares' ? '#ef4444' : (st === 'rares' ? '#22c55e' : '#10b981');
+            const bCat = String(p.category || p.filter_type || (st === 'qares' ? 'Buildings' : 'infrastructure')).trim();
+            const bType = String(p.type || p.type_label || (st === 'lares' ? 'Infrastructure Facility' : 'Station Facility')).trim();
+            const bPin = p.color || p.user_color || p.pin_color || defaultPin;
+            const bRoof = p.roof_color || p.user_roof_color || p.roofColor || '#334155';
+            const bDesc = String(p.description || '').trim();
+            const isSub = (p.isSubPlot || /^plot1[78]_|^plot22_/.test(code)) ? 1 : 0;
+            const hasMkr = (p.hasMarker === false || isSub) ? 0 : 1;
+            const fStatus = validStatuses.has(p.facility_status) ? p.facility_status : 'Existing';
+
+            await execQuery(
+                `INSERT INTO buildings (
+                    station_id, building_code, building_num, name, category, type_label, section,
+                    icon, pin_color, roof_color, description, marker_lng, marker_lat,
+                    footprint_geojson, height, is_subplot, has_marker, is_visible, facility_status
+                ) VALUES (?, ?, NULL, ?, ?, ?, ?, '🏢', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+                [st, code, bName, bCat, bType, defaultSection, bPin, bRoof, bDesc, mc[0], mc[1], fpJson, heightVal, isSub, hasMkr, fStatus]
+            );
+            summary.createdCodes.push(code);
+        }
+    }
+    return summary;
+}
+
+/**
+ * Startup self-healing reconciliation: ensures any buildings already saved in
+ * qares_buildings.json (e.g. approved before publish_engine supported INSERT)
+ * are present & up-to-date in MySQL `buildings`.
+ * (Note: DA-RARES intentionally keeps 39 singular DB rows while dot-suffixed
+ * sub-part polygons remain visual-only in rares_buildings.json per Migration 0004.)
+ */
+async function reconcileStationBuildingsGeoJson(execQuery, rootDir) {
+    const stations = [
+        { stationId: 'qares', relFile: 'qares_buildings.json' }
+    ];
+    const report = {};
+    let totalCreated = 0;
+    for (const { stationId, relFile } of stations) {
+        const absPath = path.join(rootDir, relFile);
+        if (!fs.existsSync(absPath)) continue;
+        let geo;
+        try {
+            geo = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+        } catch (_) {
+            continue;
+        }
+        if (!geo || !Array.isArray(geo.features) || geo.features.length === 0) continue;
+        const syncRes = await syncDrawnBuildingsToDb(execQuery, stationId, geo.features, {
+            syncMetadata: true,
+            insertMissing: true
+        });
+        if (syncRes.dedupedCount > 0) {
+            try {
+                fs.writeFileSync(absPath, JSON.stringify(geo, null, 2), 'utf8');
+            } catch (_) {}
+        }
+        totalCreated += syncRes.createdCodes.length;
+        report[stationId] = syncRes;
+    }
+    if (totalCreated > 0) {
+        try { await bumpDataVersion(execQuery); } catch (_) {}
+    }
+    return report;
+}
+
 module.exports = {
     runInTransaction,
     bumpDataVersion,
     recordPlotHistory,
     applyCrudOperation,
     reconcileDiskAssets,
+    reconcileStationBuildingsGeoJson,
+    dedupeGeoFeatureIds,
+    syncDrawnBuildingsToDb,
+    removeBuildingFromGeoJsonFile,
     extractGeoGeometry,
     hasValidGeoGeometry,
     hasFiniteLngLat,

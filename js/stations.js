@@ -804,10 +804,13 @@ function bindQARESBuildingEvents() {
 
     map.on('click', 'qares-footprints-3d', onQaresBuildingClick);
     map.on('click', 'qares-footprints-roofs', onQaresBuildingClick);
+    map.on('click', 'qares-3d-models-layer', onQaresBuildingClick);
     map.on('mouseenter', 'qares-footprints-3d', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'qares-footprints-3d', () => { map.getCanvas().style.cursor = ''; });
     map.on('mouseenter', 'qares-footprints-roofs', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'qares-footprints-roofs', () => { map.getCanvas().style.cursor = ''; });
+    map.on('mouseenter', 'qares-3d-models-layer', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'qares-3d-models-layer', () => { map.getCanvas().style.cursor = ''; });
 }
 
 let raresEventsBound = false;
@@ -1275,6 +1278,27 @@ export function loadQARESData() {
         }
 
         const bldgVis = state.buildingsVisible ? 'visible' : 'none';
+        const qaresExtrudeFilter = [
+            'all',
+            ['==', ['coalesce', ['get', 'filter_type'], ['get', 'category'], 'Buildings'], 'Buildings'],
+            ['!=', ['get', 'has_3d_model'], true]
+        ];
+
+        // Auto-flag any QARES feature registered in CUSTOM_3D_BUILDINGS so its flat extrusion hides cleanly
+        if (data && Array.isArray(data.features) && typeof window !== 'undefined' && window.CUSTOM_3D_BUILDINGS) {
+            let flagged = false;
+            data.features.forEach(f => {
+                if (f && f.properties && f.properties.id && window.CUSTOM_3D_BUILDINGS[f.properties.id]) {
+                    if (!f.properties.has_3d_model) {
+                        f.properties.has_3d_model = true;
+                        flagged = true;
+                    }
+                }
+            });
+            if (flagged && map.getSource('qares-footprints-source')) {
+                try { map.getSource('qares-footprints-source').setData(data); } catch (e) { }
+            }
+        }
 
         // 2. 3D Extruded Building Walls (Generic Light Gray Concrete / Stucco)
         try {
@@ -1284,7 +1308,7 @@ export function loadQARESData() {
                     type: 'fill-extrusion',
                     source: 'qares-footprints-source',
                     slot: 'middle',
-                    filter: ['==', ['coalesce', ['get', 'filter_type'], ['get', 'category'], 'Buildings'], 'Buildings'],
+                    filter: qaresExtrudeFilter,
                     layout: {
                         'visibility': bldgVis
                     },
@@ -1306,7 +1330,7 @@ export function loadQARESData() {
                     map.setPaintProperty('qares-footprints-3d', 'fill-extrusion-opacity', 0.95);
                     map.setPaintProperty('qares-footprints-3d', 'fill-extrusion-emissive-strength', 0.35);
                     map.setPaintProperty('qares-footprints-3d', 'fill-extrusion-cast-shadows', false);
-                    map.setFilter('qares-footprints-3d', ['==', ['coalesce', ['get', 'filter_type'], ['get', 'category'], 'Buildings'], 'Buildings']);
+                    map.setFilter('qares-footprints-3d', qaresExtrudeFilter);
                 } catch (e) { }
             }
         } catch (e) {
@@ -1321,7 +1345,7 @@ export function loadQARESData() {
                     type: 'fill-extrusion',
                     source: 'qares-footprints-source',
                     slot: 'middle',
-                    filter: ['==', ['coalesce', ['get', 'filter_type'], ['get', 'category'], 'Buildings'], 'Buildings'],
+                    filter: qaresExtrudeFilter,
                     layout: {
                         'visibility': bldgVis
                     },
@@ -1343,12 +1367,18 @@ export function loadQARESData() {
                     map.setPaintProperty('qares-footprints-roofs', 'fill-extrusion-opacity', 1.0);
                     map.setPaintProperty('qares-footprints-roofs', 'fill-extrusion-emissive-strength', 0.35);
                     map.setPaintProperty('qares-footprints-roofs', 'fill-extrusion-cast-shadows', false);
-                    map.setFilter('qares-footprints-roofs', ['==', ['coalesce', ['get', 'filter_type'], ['get', 'category'], 'Buildings'], 'Buildings']);
+                    map.setFilter('qares-footprints-roofs', qaresExtrudeFilter);
                 } catch (e) { }
             }
         } catch (e) {
             console.warn('[QARES] Roofs layer notice:', e);
         }
+
+        // Mount authentic DA-QARES 3D GLB building models cleanly above footprints & drone orthomosaic
+        if (typeof setupStation3DModels === 'function') {
+            setupStation3DModels(map, 'qares', (state.currentMapStyleMode === 'mapbox'));
+        }
+        ['qares-3d-models-layer', 'qares-3d-models-transparent'].forEach(lid => safeMoveLayer(map, lid));
 
         // Hide legacy flat 2D ground layers so they don't clip under 3D models
         if (map.getLayer('qares-footprints-fill')) try { map.setLayoutProperty('qares-footprints-fill', 'visibility', 'none'); } catch (e) { }
