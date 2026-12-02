@@ -144,9 +144,9 @@ test('Approval pipeline wiring: server.js, publish_engine.js, admin_api.js, chan
     assert.match(bridgeSrc, /X-Submit-For-Review/);
     assert.match(bridgeSrc, /formatSaveResultMessage/);
 
-    // All 5 visual editors load updated editor-bridge.js?v=306
+    // All 5 visual editors load updated editor-bridge.js?v=307
     for (const f of ['pill_adjust.html', 'draw.html', 'plot_draw.html', 'road_draw.html', 'tree_draw.html']) {
         const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
-        assert.match(html, /editor-bridge\.js\?v=306/, `${f} should load editor-bridge.js?v=306`);
+        assert.match(html, /editor-bridge\.js\?v=307/, `${f} should load editor-bridge.js?v=307`);
     }
 });

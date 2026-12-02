@@ -7,7 +7,7 @@
     <!-- Mapbox GL JS v3.31.0 -->
     <link href="https://api.mapbox.com/mapbox-gl-js/v3.31.0/mapbox-gl.css" rel="stylesheet">
     <script src="https://api.mapbox.com/mapbox-gl-js/v3.31.0/mapbox-gl.js"></script>
-    <script src="/js/portal/editor-bridge.js?v=306"></script>
+    <script src="/js/portal/editor-bridge.js?v=307"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -653,7 +653,30 @@
             loadTreesFromServer(stationId);
         }
 
-        function loadTreesFromServer(station = currentStation) {
+        let treeDraftDirty = false;
+        let treeLiveBaseline = [];
+        let treeLoadSeq = 0;
+
+        function persistTreeDraft() {
+            if (TREE_STATION_CONFIG[currentStation]?.pendingSurvey) return;
+            const storageKey = 'tree_draw_autosave_' + currentStation;
+            if (!IGuideEditorBridge.isDraftDifferentFromLive(treeFeatures, treeLiveBaseline)) {
+                IGuideEditorBridge.clearDraft(storageKey);
+                treeDraftDirty = false;
+                return;
+            }
+            treeDraftDirty = true;
+            IGuideEditorBridge.saveDraft(storageKey, treeFeatures, {
+                editorLabel: '3D Tree Placement',
+                station: currentStation,
+                itemCount: treeFeatures.length
+            });
+        }
+
+        async function loadTreesFromServer(station = currentStation) {
+            const mySeq = ++treeLoadSeq;
+            treeDraftDirty = false;
+            treeLiveBaseline = [];
             const cfg = TREE_STATION_CONFIG[station] || TREE_STATION_CONFIG.lares;
             if (cfg.pendingSurvey) {
                 treeFeatures = [];
@@ -661,20 +684,45 @@
                 syncTreeSources();
                 return;
             }
-            fetch(`/api/trees?station=${encodeURIComponent(station)}&t=${Date.now()}`)
-                .then(r => r.json())
-                .then(data => {
-                    if (station !== currentStation) return;
-                    treeFeatures = (data && Array.isArray(data.features)) ? data.features : [];
-                    updateUI();
-                    syncTreeSources();
-                })
-                .catch(e => {
-                    console.log('Starting with clean tree state:', e);
-                    treeFeatures = [];
-                    updateUI();
-                    syncTreeSources();
+            let liveFeatures = [];
+            try {
+                const r = await fetch(`/api/trees?station=${encodeURIComponent(station)}&t=${Date.now()}`);
+                const data = await r.json();
+                if (data && Array.isArray(data.features)) liveFeatures = data.features;
+            } catch (e) {
+                console.log('Starting with clean tree state:', e);
+            }
+            if (mySeq !== treeLoadSeq || station !== currentStation) return;
+
+            treeLiveBaseline = liveFeatures.map(f => JSON.parse(JSON.stringify(f)));
+            treeFeatures = liveFeatures.map(f => JSON.parse(JSON.stringify(f)));
+            updateUI();
+            syncTreeSources();
+
+            const storageKey = 'tree_draw_autosave_' + station;
+            const draft = IGuideEditorBridge.readDraft(storageKey);
+            if (draft && Array.isArray(draft.data)) {
+                if (!IGuideEditorBridge.isDraftDifferentFromLive(draft.data, treeLiveBaseline)) {
+                    IGuideEditorBridge.clearDraft(storageKey);
+                    return;
+                }
+                const choice = await IGuideEditorBridge.promptUnsavedDraft({
+                    editorName: '3D Tree Placement',
+                    station,
+                    savedAt: draft.savedAt,
+                    itemSummary: `${draft.data.length} planted tree(s) in unsaved draft`
                 });
+                if (mySeq !== treeLoadSeq || station !== currentStation) return;
+                if (choice === 'continue') {
+                    treeFeatures = draft.data;
+                    treeDraftDirty = true;
+                    updateUI();
+                    syncTreeSources();
+                } else {
+                    IGuideEditorBridge.clearDraft(storageKey);
+                    treeDraftDirty = false;
+                }
+            }
         }
 
         // Click on map to plant a tree
@@ -700,6 +748,7 @@
             treeFeatures.push(newTree);
             updateUI();
             syncTreeSources();
+            persistTreeDraft();
         });
 
         function selectTreeType(type) {
@@ -742,6 +791,7 @@
                     treeFeatures.splice(index, 1);
                     updateUI();
                     syncTreeSources();
+                    persistTreeDraft();
                 };
 
                 const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
@@ -808,6 +858,7 @@
                 treeFeatures.pop();
                 updateUI();
                 syncTreeSources();
+                persistTreeDraft();
             }
         }
 
@@ -824,6 +875,7 @@
                 treeFeatures = [];
                 updateUI();
                 syncTreeSources();
+                persistTreeDraft();
             }
         }
 
@@ -855,15 +907,24 @@
                     method: 'POST',
                     body: JSON.stringify(payload)
                 });
+                const treeStorageKey = 'tree_draw_autosave_' + currentStation;
                 if (res && res.noChanges) {
                     btn.textContent = 'ℹ️ No Changes Detected';
                     btn.style.background = '#475569';
+                    IGuideEditorBridge.clearDraft(treeStorageKey);
+                    treeDraftDirty = false;
                 } else if (res && res.queued) {
                     btn.textContent = `✅ Queued for Review (#${res.changeRequestId})`;
                     btn.style.background = '#0ea5e9';
+                    IGuideEditorBridge.clearDraft(treeStorageKey);
+                    treeDraftDirty = false;
+                    setTimeout(() => loadTreesFromServer(currentStation), 450);
                 } else {
                     btn.textContent = `✅ Saved ${res.count} Trees to ${cfg.treesFile}!`;
                     btn.style.background = '#10b981';
+                    IGuideEditorBridge.clearDraft(treeStorageKey);
+                    treeDraftDirty = false;
+                    treeLiveBaseline = treeFeatures.map(f => JSON.parse(JSON.stringify(f)));
                 }
                 setTimeout(() => {
                     btn.textContent = `💾 Save Directly to Map (${cfg.treesFile})`;

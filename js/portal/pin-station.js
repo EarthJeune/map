@@ -76,6 +76,23 @@ export async function renderPinTab(container) {
     const adminDirect = canPublish();
     const startLng = Number(st.kiosk_pin_lng);
     const startLat = Number(st.kiosk_pin_lat);
+    const pinDraftKey = `iguide_pin_draft_${st.station_id}`;
+    const clearPinDraft = () => { try { localStorage.removeItem(pinDraftKey); } catch (_) {} };
+    const savePinDraft = (lng, lat) => {
+        try {
+            const delta = haversineMeters(startLng, startLat, lng, lat);
+            if (delta <= 0.3) {
+                clearPinDraft();
+                return;
+            }
+            localStorage.setItem(pinDraftKey, JSON.stringify({
+                __iguideDraft: true,
+                savedAt: Date.now(),
+                lng: Number(lng),
+                lat: Number(lat)
+            }));
+        } catch (_) {}
+    };
 
     container.innerHTML = `
         ${renderWorkflowBanner('Adjusting Kiosk "You Are Here" Pin')}
@@ -410,6 +427,7 @@ export async function renderPinTab(container) {
             method: 'PUT',
             body: JSON.stringify(payload)
         });
+        clearPinDraft();
         if (res.published) {
             broadcastDbSync();
             showToast(`Published Station & Kiosk Pin updates for ${st.station_id.toUpperCase()}!`);
@@ -496,7 +514,7 @@ export async function renderPinTab(container) {
             if (previewMap) previewMap.easeTo({ center: [lng, lat], duration: 250 });
         };
 
-        const syncInputs = (lngLat) => {
+        const syncInputs = (lngLat, persistDraft = true) => {
             const lng = Number(lngLat.lng);
             const lat = Number(lngLat.lat);
             const lngInp = document.getElementById('st-pin-lng');
@@ -504,16 +522,17 @@ export async function renderPinTab(container) {
             if (lngInp) lngInp.value = lng.toFixed(8);
             if (latInp) latInp.value = lat.toFixed(8);
             updateDeltaAndPreview(lng, lat);
+            if (persistDraft) savePinDraft(lng, lat);
         };
 
         marker.on('drag', () => {
             const ll = marker.getLngLat();
             updateDeltaAndPreview(ll.lng, ll.lat);
         });
-        marker.on('dragend', () => syncInputs(marker.getLngLat()));
+        marker.on('dragend', () => syncInputs(marker.getLngLat(), true));
         mapInst.on('click', (e) => {
             marker.setLngLat(e.lngLat);
-            syncInputs(e.lngLat);
+            syncInputs(e.lngLat, true);
         });
 
         ['st-pin-lng', 'st-pin-lat'].forEach(id => {
@@ -524,6 +543,7 @@ export async function renderPinTab(container) {
                     marker.setLngLat([lng, lat]);
                     mapInst.easeTo({ center: [lng, lat] });
                     updateDeltaAndPreview(lng, lat);
+                    savePinDraft(lng, lat);
                 }
             });
         });
@@ -531,9 +551,46 @@ export async function renderPinTab(container) {
         document.getElementById('pin-reset-live-btn')?.addEventListener('click', () => {
             marker.setLngLat([startLng, startLat]);
             mapInst.easeTo({ center: [startLng, startLat], duration: 300 });
-            syncInputs({ lng: startLng, lat: startLat });
+            syncInputs({ lng: startLng, lat: startLat }, false);
+            clearPinDraft();
             showToast('Pin reset to current live kiosk coordinates.');
         });
+
+        // If the user previously moved the "You Are Here" pin and switched tools without saving, prompt Continue vs Remove
+        try {
+            const rawDraft = localStorage.getItem(pinDraftKey);
+            if (rawDraft) {
+                const parsedDraft = JSON.parse(rawDraft);
+                const dLng = Number(parsedDraft?.lng);
+                const dLat = Number(parsedDraft?.lat);
+                const deltaM = haversineMeters(startLng, startLat, dLng, dLat);
+                if (Number.isFinite(dLng) && Number.isFinite(dLat) && deltaM > 0.3) {
+                    setTimeout(async () => {
+                        if (PortalState.currentStation !== st.station_id || !document.getElementById('admin-pin-map')) return;
+                        const keep = await showPortalConfirm({
+                            title: 'Unsaved "You Are Here" Pin Progress Found',
+                            message: `You previously moved the ${st.name} "You Are Here" pin (${deltaM.toFixed(1)} m from the live location) without saving. Would you like to continue your progress or remove it and start from the live pin?`,
+                            confirmLabel: 'Continue Progress',
+                            cancelLabel: 'Remove Progress'
+                        });
+                        if (PortalState.currentStation !== st.station_id || !document.getElementById('admin-pin-map')) return;
+                        if (keep) {
+                            marker.setLngLat([dLng, dLat]);
+                            mapInst.easeTo({ center: [dLng, dLat], duration: 350 });
+                            syncInputs({ lng: dLng, lat: dLat }, false);
+                            showToast(`Continued unsaved "You Are Here" pin progress (${deltaM.toFixed(1)} m from live).`);
+                        } else {
+                            clearPinDraft();
+                            showToast('Removed unsaved pin progress — loaded live kiosk pin.');
+                        }
+                    }, 180);
+                } else {
+                    clearPinDraft();
+                }
+            }
+        } catch (_) {
+            clearPinDraft();
+        }
 
         document.getElementById('pin-copy-coords-btn')?.addEventListener('click', async () => {
             const lng = document.getElementById('st-pin-lng')?.value || '';

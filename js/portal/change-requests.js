@@ -194,29 +194,33 @@ function addCampusBuildingContextToMap(map, overview) {
         }
     });
     if (bldgFeats.length && !map.getSource('campus-ctx-bldgs')) {
-        map.addSource('campus-ctx-bldgs', { type: 'geojson', data: { type: 'FeatureCollection', features: bldgFeats } });
-        map.addLayer({ id: 'campus-ctx-bldgs-fill', type: 'fill', source: 'campus-ctx-bldgs', paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.14 } });
-        map.addLayer({ id: 'campus-ctx-bldgs-line', type: 'line', source: 'campus-ctx-bldgs', paint: { 'line-color': '#7dd3fc', 'line-width': 1.3, 'line-opacity': 0.65 } });
+        try {
+            map.addSource('campus-ctx-bldgs', { type: 'geojson', data: { type: 'FeatureCollection', features: bldgFeats } });
+            map.addLayer({ id: 'campus-ctx-bldgs-fill', type: 'fill', source: 'campus-ctx-bldgs', paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.14 } });
+            map.addLayer({ id: 'campus-ctx-bldgs-line', type: 'line', source: 'campus-ctx-bldgs', paint: { 'line-color': '#7dd3fc', 'line-width': 1.3, 'line-opacity': 0.65 } });
+        } catch (_) {}
     }
     if (labelFeats.length && !map.getSource('campus-ctx-labels')) {
-        map.addSource('campus-ctx-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: labelFeats } });
-        map.addLayer({
-            id: 'campus-ctx-bldg-names',
-            type: 'symbol',
-            source: 'campus-ctx-labels',
-            layout: {
-                'text-field': ['get', 'name'],
-                'text-size': 10.5,
-                'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
-                'text-allow-overlap': false,
-                'text-padding': 4
-            },
-            paint: {
-                'text-color': '#e0f2fe',
-                'text-halo-color': 'rgba(2, 6, 23, 0.92)',
-                'text-halo-width': 1.6
-            }
-        });
+        try {
+            map.addSource('campus-ctx-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: labelFeats } });
+            map.addLayer({
+                id: 'campus-ctx-bldg-names',
+                type: 'symbol',
+                source: 'campus-ctx-labels',
+                layout: {
+                    'text-field': ['get', 'name'],
+                    'text-size': 10.5,
+                    'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+                    'text-allow-overlap': false,
+                    'text-padding': 4
+                },
+                paint: {
+                    'text-color': '#e0f2fe',
+                    'text-halo-color': 'rgba(2, 6, 23, 0.92)',
+                    'text-halo-width': 1.6
+                }
+            });
+        } catch (_) {}
     }
 }
 
@@ -239,10 +243,15 @@ function mountMapGeomVisualDiffMap(cr) {
         ? [(g.bbox[0] + g.bbox[2]) / 2, (g.bbox[1] + g.bbox[3]) / 2]
         : fallbackCenter;
 
+    if (MAPBOX_ACCESS_TOKEN && !window.mapboxgl.accessToken) {
+        window.mapboxgl.accessToken = MAPBOX_ACCESS_TOKEN;
+    }
+
     const map = new window.mapboxgl.Map({
         container,
         style: {
             version: 8,
+            glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
             sources: {
                 'google-sat': { type: 'raster', tiles: ['https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'], tileSize: 256, maxzoom: 20 },
                 ...(stationId !== 'cares' ? {
@@ -379,21 +388,25 @@ function mountMapGeomVisualDiffMap(cr) {
         map.addLayer({ id: 'diff-before-fill', type: 'fill', source: 'diff-before', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#f43f5e', 'fill-opacity': 0.22 } });
         map.addLayer({ id: 'diff-before-line', type: 'line', source: 'diff-before', paint: { 'line-color': '#f43f5e', 'line-width': 3, 'line-dasharray': [2, 1.5] } });
         map.addLayer({ id: 'diff-before-pt', type: 'circle', source: 'diff-before-pts', paint: { 'circle-radius': 7, 'circle-color': '#f43f5e', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
-        map.addLayer({
-            id: 'diff-before-lbl', type: 'symbol', source: 'diff-before-labels',
-            layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'], 'text-allow-overlap': true },
-            paint: { 'text-color': '#fda4af', 'text-halo-color': 'rgba(2, 6, 23, 0.94)', 'text-halo-width': 1.8 }
-        });
+        try {
+            map.addLayer({
+                id: 'diff-before-lbl', type: 'symbol', source: 'diff-before-labels',
+                layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'], 'text-allow-overlap': true },
+                paint: { 'text-color': '#fda4af', 'text-halo-color': 'rgba(2, 6, 23, 0.94)', 'text-halo-width': 1.8 }
+            });
+        } catch (_) {}
 
         // After (Bright Emerald)
         map.addLayer({ id: 'diff-after-fill', type: 'fill', source: 'diff-after', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#10b981', 'fill-opacity': 0.28 } });
         map.addLayer({ id: 'diff-after-line', type: 'line', source: 'diff-after', paint: { 'line-color': '#10b981', 'line-width': 3.5 } });
         map.addLayer({ id: 'diff-after-pt', type: 'circle', source: 'diff-after-pts', paint: { 'circle-radius': 8, 'circle-color': '#10b981', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } });
-        map.addLayer({
-            id: 'diff-after-lbl', type: 'symbol', source: 'diff-after-labels',
-            layout: { 'text-field': ['get', 'label'], 'text-size': 11.5, 'text-offset': [0, -1.4], 'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'], 'text-allow-overlap': true },
-            paint: { 'text-color': '#6ee7b7', 'text-halo-color': 'rgba(2, 6, 23, 0.95)', 'text-halo-width': 1.9 }
-        });
+        try {
+            map.addLayer({
+                id: 'diff-after-lbl', type: 'symbol', source: 'diff-after-labels',
+                layout: { 'text-field': ['get', 'label'], 'text-size': 11.5, 'text-offset': [0, -1.4], 'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'], 'text-allow-overlap': true },
+                paint: { 'text-color': '#6ee7b7', 'text-halo-color': 'rgba(2, 6, 23, 0.95)', 'text-halo-width': 1.9 }
+            });
+        } catch (_) {}
 
         // Shift Vectors (Amber Dashed)
         map.addLayer({ id: 'diff-arrow-line', type: 'line', source: 'diff-arrows', paint: { 'line-color': '#f59e0b', 'line-width': 3, 'line-dasharray': [2, 1.2] } });
@@ -563,10 +576,15 @@ function mountStationPinVisualDiffMap(cr) {
     const tilePath = stationId === 'lares' ? '/api/tiles/{z}/{x}/{y}.png' : `/api/tiles/${stationId}/{z}/{x}/{y}.png`;
     const initCenter = info.afterCoord || info.beforeCoord || [121.1665, 13.9585];
 
+    if (MAPBOX_ACCESS_TOKEN && !window.mapboxgl.accessToken) {
+        window.mapboxgl.accessToken = MAPBOX_ACCESS_TOKEN;
+    }
+
     const map = new window.mapboxgl.Map({
         container,
         style: {
             version: 8,
+            glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
             sources: {
                 'google-sat': { type: 'raster', tiles: ['https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'], tileSize: 256, maxzoom: 20 },
                 ...(stationId !== 'cares' ? {
@@ -819,10 +837,15 @@ function mountCrudSpatialVisualDiffMap(cr, info) {
     const defaultCenters = { lares: [121.1665, 13.9585], qares: [121.3713, 13.9432], rares: [121.3393, 14.5750], cares: [120.7850, 14.3150] };
     const initCenter = allPts.length ? allPts[0] : (defaultCenters[stationId] || defaultCenters.lares);
 
+    if (MAPBOX_ACCESS_TOKEN && !window.mapboxgl.accessToken) {
+        window.mapboxgl.accessToken = MAPBOX_ACCESS_TOKEN;
+    }
+
     const map = new window.mapboxgl.Map({
         container,
         style: {
             version: 8,
+            glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
             sources: {
                 'google-sat': { type: 'raster', tiles: ['https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'], tileSize: 256, maxzoom: 20 },
                 ...(stationId !== 'cares' ? { 'station-drone': { type: 'raster', tiles: [tilePath], tileSize: 256, minzoom: 14, maxzoom: 21 } } : {})

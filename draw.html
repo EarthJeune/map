@@ -8,7 +8,7 @@
 <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
 <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css" type="text/css">
-<script src="/js/portal/editor-bridge.js?v=306"></script>
+<script src="/js/portal/editor-bridge.js?v=307"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1025,7 +1025,7 @@ window.quickSetSelectedColor = function(colorKey) {
 
     updateSelectionCardUI();
     updateQaresPaletteUI();
-    updateMapLabels();
+    updateMapLabels(true);
     showToast(`Recolored ${selectedFeature.properties.name || selectedFeature.properties.id} to ${def.icon} ${def.name}!`);
 };
 
@@ -1598,7 +1598,28 @@ function updateStationUIState() {
 }
 
 // Update floating building labels and sync UI
-function updateMapLabels() {
+let buildingDraftDirty = false;
+let buildingLiveBaseline = null;
+let buildingLoadSeq = 0;
+
+function getCurrentBuildingsDraftPayload() {
+    if (currentStation === 'qares') {
+        syncCurrentDrawToMaster();
+        return {
+            type: 'FeatureCollection',
+            name: 'QARES Buildings',
+            features: Array.from(window.qaresMasterFeatures.values())
+        };
+    }
+    const cur = draw.getAll();
+    if (currentStation === 'rares') {
+        cur.station = 'rares';
+        cur.name = 'RARES Buildings';
+    }
+    return cur;
+}
+
+function updateMapLabels(markDirty = false) {
     const data = draw.getAll();
     const count = data.features.length;
     if (currentStation === 'qares') {
@@ -1656,16 +1677,21 @@ function updateMapLabels() {
         map.getSource('building-labels').setData(labelPoints);
     }
 
-    // Save automatically to localStorage per station
-    if (currentStation === 'qares') {
-        const fullData = {
-            type: 'FeatureCollection',
-            name: 'QARES Buildings',
-            features: Array.from(window.qaresMasterFeatures.values())
-        };
-        localStorage.setItem('building_draw_autosave_' + currentStation, JSON.stringify(fullData));
-    } else {
-        localStorage.setItem('building_draw_autosave_' + currentStation, JSON.stringify(data));
+    // Save local draft ONLY on genuine user edits that differ from live server footprints
+    if (markDirty && !STATION_CONFIG[currentStation]?.pendingSurvey) {
+        const storageKey = 'building_draw_autosave_' + currentStation;
+        const payload = getCurrentBuildingsDraftPayload();
+        if (buildingLiveBaseline && !IGuideEditorBridge.isDraftDifferentFromLive(payload, buildingLiveBaseline)) {
+            IGuideEditorBridge.clearDraft(storageKey);
+            buildingDraftDirty = false;
+        } else {
+            buildingDraftDirty = true;
+            IGuideEditorBridge.saveDraft(storageKey, payload, {
+                editorLabel: 'Building Footprint',
+                station: currentStation,
+                itemCount: (payload.features || []).length
+            });
+        }
     }
 
     if (currentStation === 'qares') {
@@ -1784,13 +1810,13 @@ map.on('draw.create', function(e) {
 
         openModalForFeature(feat);
     }
-    updateMapLabels();
+    updateMapLabels(true);
     if (currentStation === 'qares') updateQaresPaletteUI();
 });
 
 map.on('draw.update', function() {
     syncCurrentDrawToMaster();
-    updateMapLabels();
+    updateMapLabels(true);
     if (currentStation === 'qares') updateQaresPaletteUI();
 });
 
@@ -1802,7 +1828,7 @@ map.on('draw.delete', function(e) {
     }
     document.getElementById('selectionCard').style.display = 'none';
     selectedFeature = null;
-    updateMapLabels();
+    updateMapLabels(true);
     if (currentStation === 'qares') updateQaresPaletteUI();
 });
 
@@ -2019,7 +2045,7 @@ window.confirmModal = function() {
         }
 
         document.getElementById('buildingModal').style.display = 'none';
-        updateMapLabels();
+        updateMapLabels(true);
         if (isQares) updateQaresPaletteUI();
         showToast(`Saved properties for ${buildingName}!`);
     } catch (err) {
@@ -2159,7 +2185,6 @@ window.saveDirectlyToMap = async function() {
             if (f.properties.id in CUSTOM_3D_BUILDINGS) f.properties.has_3d_model = true;
             f.properties.station = 'lares';
         }
-        localStorage.setItem('building_draw_autosave_lares', JSON.stringify(data));
     } else if (currentStation === 'rares') {
         data = draw.getAll();
         const usedIds = new Set(data.features.map(f => f.properties && f.properties.id ? String(f.properties.id).trim() : '').filter(Boolean));
@@ -2179,7 +2204,6 @@ window.saveDirectlyToMap = async function() {
         }
         data.station = 'rares';
         data.name = 'RARES Buildings';
-        localStorage.setItem('building_draw_autosave_rares', JSON.stringify(data));
     } else {
         syncCurrentDrawToMaster();
         const allFeatures = Array.from(window.qaresMasterFeatures.values());
@@ -2213,7 +2237,6 @@ window.saveDirectlyToMap = async function() {
             name: 'QARES Buildings',
             features: allFeatures
         };
-        localStorage.setItem('building_draw_autosave_qares', JSON.stringify(data));
     }
 
     IGuideEditorBridge.authFetch(cfg.buildingsApi, {
@@ -2222,20 +2245,29 @@ window.saveDirectlyToMap = async function() {
     })
     .then(res => {
         if (res && res.success) {
+            const savedKey = 'building_draw_autosave_' + currentStation;
             if (res.noChanges) {
                 btn.textContent = 'ℹ️ No Changes Detected';
                 btn.style.background = '#475569';
+                IGuideEditorBridge.clearDraft(savedKey);
+                buildingDraftDirty = false;
                 showToast(IGuideEditorBridge.formatSaveResultMessage(res, ''));
             } else if (res.queued) {
                 btn.textContent = `✅ Queued for Review (#${res.changeRequestId})`;
                 btn.style.background = '#0ea5e9';
+                IGuideEditorBridge.clearDraft(savedKey);
+                buildingDraftDirty = false;
                 showToast(IGuideEditorBridge.formatSaveResultMessage(res, ''));
+                setTimeout(() => loadStationBuildings(currentStation), 450);
             } else {
                 const dbCreated = Array.isArray(res.createdCodes) ? res.createdCodes.length : 0;
                 btn.textContent = dbCreated > 0
                     ? `✅ Saved ${res.count} (+${dbCreated} synced to MySQL!)`
                     : `✅ Saved ${res.count} buildings!`;
                 btn.style.background = "#10b981";
+                IGuideEditorBridge.clearDraft(savedKey);
+                buildingDraftDirty = false;
+                buildingLiveBaseline = data;
                 showToast(dbCreated > 0
                     ? `✅ Saved ${res.count} ${currentStation.toUpperCase()} footprints & auto-created ${dbCreated} MySQL record(s)!`
                     : `✅ Successfully saved ${res.count} ${currentStation.toUpperCase()} footprints & synced MySQL!`);
@@ -2304,7 +2336,8 @@ window.reloadFromCodebase = async function() {
         danger: true
     });
     if (ok) {
-        localStorage.removeItem('building_draw_autosave_' + currentStation);
+        IGuideEditorBridge.clearDraft('building_draw_autosave_' + currentStation);
+        buildingDraftDirty = false;
         if (currentStation === 'qares') {
             window.qaresMasterFeatures.clear();
         }
@@ -2344,139 +2377,109 @@ function loadReferenceRoads(station) {
         .catch(err => console.log(`Could not load ${cfg.roadsFile} reference:`, err));
 }
 
-// Fetch buildings from backend and load into Draw canvas
-function loadStationBuildings(station) {
+function normalizeQaresFeatureColors(features) {
+    (features || []).forEach(f => {
+        const p = f.properties = f.properties || {};
+        if (p.name === '1' || p.id === 'visitors_information_hub') {
+            p.name = "Visitor's Information Hub";
+            p.id = 'visitors_information_hub';
+        }
+        if (!p.category) p.category = 'Buildings';
+        if (!p.filter_type) p.filter_type = p.category;
+        if (!p.color_code) p.color_code = 'red';
+        const colorDef = QARES_COLORS[p.color_code] || QARES_COLORS.red;
+        if (!p.color) p.color = colorDef.hex;
+        if (!p.roof_color) p.roof_color = colorDef.roof;
+        p.user_color = p.color;
+        p.user_roof_color = p.roof_color;
+        p.user_color_code = p.color_code;
+        p.user_category = p.category;
+        p.station = 'qares';
+        if (!f.id) f.id = p.id || ('feat_' + Math.random().toString(36).substr(2, 9));
+    });
+}
+
+function hydrateBuildingsOnCanvas(station, data) {
+    const features = (data && Array.isArray(data.features)) ? data.features : [];
+    draw.deleteAll();
+    if (station === 'qares') {
+        window.qaresMasterFeatures.clear();
+        normalizeQaresFeatureColors(features);
+        features.forEach(f => window.qaresMasterFeatures.set(f.id, f));
+        renderQaresActiveDrawings();
+    } else {
+        if (features.length > 0) draw.add({ type: 'FeatureCollection', features });
+        updateMapLabels(false);
+    }
+}
+
+// Fetch buildings from backend and prompt Continue vs. Remove if unsaved local progress exists
+async function loadStationBuildings(station) {
+    const mySeq = ++buildingLoadSeq;
+    buildingDraftDirty = false;
+    buildingLiveBaseline = null;
     const cfg = STATION_CONFIG[station];
     if (!cfg || cfg.pendingSurvey || !cfg.buildingsApi) {
-        updateMapLabels();
+        draw.deleteAll();
+        updateMapLabels(false);
         return;
     }
     const storageKey = 'building_draw_autosave_' + station;
     syncMysqlBuildingDirectory(station);
+    try { localStorage.removeItem('building_draw_autosave'); } catch (_) {}
 
-    // Ensure QARES autosave has proper colors without purging user drawings
-    if (station === 'qares') {
-        const autosave = localStorage.getItem(storageKey);
-        if (autosave) {
-            try {
-                const parsed = JSON.parse(autosave);
-                if (parsed && Array.isArray(parsed.features)) {
-                    parsed.features.forEach(f => {
-                        f.properties = f.properties || {};
-                        if (f.properties.name === '1' || f.properties.id === 'visitors_information_hub') {
-                            f.properties.name = "Visitor's Information Hub";
-                            f.properties.id = "visitors_information_hub";
-                        }
-                        if (!f.properties.color_code) f.properties.color_code = 'red';
-                        const cDef = QARES_COLORS[f.properties.color_code] || QARES_COLORS.red;
-                        if (!f.properties.color) f.properties.color = cDef.hex;
-                        if (!f.properties.roof_color) f.properties.roof_color = cDef.roof;
-                        if (!f.properties.category) f.properties.category = 'Buildings';
-                        f.properties.user_color = f.properties.color;
-                        f.properties.user_roof_color = f.properties.roof_color;
-                        f.properties.user_color_code = f.properties.color_code;
-                        f.properties.user_category = f.properties.category;
-                        f.properties.station = 'qares';
-                    });
-                    localStorage.setItem(storageKey, JSON.stringify(parsed));
-                }
-            } catch(e) {}
-        }
+    let liveData = { type: 'FeatureCollection', features: [] };
+    try {
+        const res = await fetch(cfg.buildingsApi + '?t=' + Date.now());
+        const parsed = await res.json();
+        if (parsed && Array.isArray(parsed.features)) liveData = parsed;
+    } catch (err) {
+        console.error(`Failed to load ${station} buildings from API:`, err);
     }
+    if (mySeq !== buildingLoadSeq || station !== currentStation) return;
 
-    // For QARES, restore from localStorage if available
-    if (station === 'qares') {
-        const autosave = localStorage.getItem(storageKey);
-        if (autosave) {
-            try {
-                const data = JSON.parse(autosave);
-                if (data && data.features && data.features.length > 0) {
-                    window.qaresMasterFeatures.clear();
-                    data.features.forEach(f => {
-                        const p = f.properties = f.properties || {};
-                        if (!p.category) p.category = 'Buildings';
-                        if (!p.filter_type) p.filter_type = p.category;
-                        if (!p.color_code) p.color_code = 'red';
-                        const colorDef = QARES_COLORS[p.color_code] || QARES_COLORS.red;
-                        if (!p.color) p.color = colorDef.hex;
-                        if (!p.roof_color) p.roof_color = colorDef.roof;
-                        p.user_color = p.color;
-                        p.user_roof_color = p.roof_color;
-                        p.user_color_code = p.color_code;
-                        p.user_category = p.category;
-                        p.station = 'qares';
-                        if (!f.id) f.id = p.id || ('feat_' + Math.random().toString(36).substr(2, 9));
-                        window.qaresMasterFeatures.set(f.id, f);
-                    });
-                    renderQaresActiveDrawings();
-                    showToast(`[QARES] Restored ${window.qaresMasterFeatures.size} buildings from autosave.`);
-                    return;
-                }
-            } catch (e) {
-                console.error('Failed to parse autosave data:', e);
-            }
-        }
-    } else if (station === 'rares') {
-        const autosave = localStorage.getItem(storageKey);
-        if (autosave) {
-            try {
-                const data = JSON.parse(autosave);
-                if (data && data.features && data.features.length > 0) {
-                    draw.add(data);
-                    updateMapLabels();
-                    showToast(`[RARES] Restored ${data.features.length} buildings from autosave.`);
-                    return;
-                }
-            } catch (e) {}
-        }
+    if (station === 'qares') normalizeQaresFeatureColors(liveData.features);
+    buildingLiveBaseline = liveData;
+    hydrateBuildingsOnCanvas(station, liveData);
+    if (liveData.features.length > 0) {
+        showToast(`[${station.toUpperCase()}] Loaded ${liveData.features.length} buildings from live map.`);
     } else {
-        // For LARES, purge any legacy corrupted local storage so the codebase is always the single source of truth
-        try {
-            localStorage.removeItem('building_draw_autosave');
-            localStorage.removeItem('building_draw_autosave_lares');
-        } catch (e) {}
+        if (station === 'qares') updateQaresPaletteUI();
+        showToast(`[${station.toUpperCase()}] No buildings traced yet. Ready to draw!`);
     }
 
-    fetch(cfg.buildingsApi + '?t=' + Date.now())
-        .then(res => res.json())
-        .then(data => {
-            if (data && data.features && data.features.length > 0) {
-                if (station === 'qares') {
-                    window.qaresMasterFeatures.clear();
-                    data.features.forEach(f => {
-                        const p = f.properties = f.properties || {};
-                        if (!p.category) p.category = 'Buildings';
-                        if (!p.filter_type) p.filter_type = p.category;
-                        if (!p.color_code) p.color_code = 'red';
-                        const colorDef = QARES_COLORS[p.color_code] || QARES_COLORS.red;
-                        if (!p.color) p.color = colorDef.hex;
-                        if (!p.roof_color) p.roof_color = colorDef.roof;
-                        p.user_color = p.color;
-                        p.user_roof_color = p.roof_color;
-                        p.user_color_code = p.color_code;
-                        p.user_category = p.category;
-                        p.station = 'qares';
-                        if (!f.id) f.id = p.id || ('feat_' + Math.random().toString(36).substr(2, 9));
-                        window.qaresMasterFeatures.set(f.id, f);
-                    });
-                    renderQaresActiveDrawings();
-                    showToast(`[QARES] Loaded ${window.qaresMasterFeatures.size} buildings from codebase.`);
-                } else {
-                    draw.add(data);
-                    updateMapLabels();
-                    showToast(`[${station.toUpperCase()}] Loaded ${data.features.length} buildings from codebase.`);
-                }
-            } else {
-                updateMapLabels();
-                if (station === 'qares') updateQaresPaletteUI();
-                showToast(`[${station.toUpperCase()}] No buildings traced yet. Ready to draw!`);
-            }
-        })
-        .catch(err => {
-            console.error(`Failed to load ${station} buildings from API:`, err);
-            updateMapLabels();
-            if (station === 'qares') updateQaresPaletteUI();
+    const draft = IGuideEditorBridge.readDraft(storageKey);
+    if (draft && draft.data && Array.isArray(draft.data.features)) {
+        if (station === 'qares') normalizeQaresFeatureColors(draft.data.features);
+        const differs = IGuideEditorBridge.isDraftDifferentFromLive(draft.data, liveData);
+        if (!differs) {
+            IGuideEditorBridge.clearDraft(storageKey);
+            return;
+        }
+        const choice = await IGuideEditorBridge.promptUnsavedDraft({
+            editorName: 'Building Footprint',
+            station,
+            savedAt: draft.savedAt,
+            itemSummary: `${draft.data.features.length} building footprint(s) in unsaved draft`
         });
+        if (mySeq !== buildingLoadSeq || station !== currentStation) return;
+        if (choice === 'continue') {
+            hydrateBuildingsOnCanvas(station, draft.data);
+            buildingDraftDirty = true;
+            if (draft.isLegacy) {
+                IGuideEditorBridge.saveDraft(storageKey, draft.data, {
+                    editorLabel: 'Building Footprint',
+                    station,
+                    itemCount: draft.data.features.length
+                });
+            }
+            showToast(`[${station.toUpperCase()}] Continued unsaved footprint progress (${draft.data.features.length} buildings).`);
+        } else {
+            IGuideEditorBridge.clearDraft(storageKey);
+            buildingDraftDirty = false;
+            showToast(`[${station.toUpperCase()}] Removed unsaved progress — loaded live buildings.`);
+        }
+    }
 }
 
 // Switch Station function
@@ -2485,23 +2488,14 @@ window.switchStation = function(station, forceBypass = false) {
     if (!forceBypass && !IGuideEditorBridge.canSwitchTo(station, showToast)) return;
     if (station === currentStation && !forceBypass) return;
 
-    // Autosave current station data before switching
-    if (currentStation === 'qares') {
-        syncCurrentDrawToMaster();
-        const fullData = {
-            type: 'FeatureCollection',
-            name: 'QARES Buildings',
-            features: Array.from(window.qaresMasterFeatures.values())
-        };
-        localStorage.setItem('building_draw_autosave_qares', JSON.stringify(fullData));
-    } else if (currentStation === 'rares') {
-        const currentData = draw.getAll();
-        currentData.station = 'rares';
-        currentData.name = 'RARES Buildings';
-        localStorage.setItem('building_draw_autosave_rares', JSON.stringify(currentData));
-    } else if (currentStation === 'lares') {
-        const currentData = draw.getAll();
-        localStorage.setItem('building_draw_autosave_lares', JSON.stringify(currentData));
+    // Save unsaved draft of previous station ONLY if the user actually edited it
+    if (buildingDraftDirty && !STATION_CONFIG[currentStation]?.pendingSurvey) {
+        const payload = getCurrentBuildingsDraftPayload();
+        IGuideEditorBridge.saveDraft('building_draw_autosave_' + currentStation, payload, {
+            editorLabel: 'Building Footprint',
+            station: currentStation,
+            itemCount: (payload.features || []).length
+        });
     }
 
     currentStation = station;

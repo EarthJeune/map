@@ -8,7 +8,7 @@
 <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
 <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css" type="text/css">
-<script src="/js/portal/editor-bridge.js?v=306"></script>
+<script src="/js/portal/editor-bridge.js?v=307"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
@@ -920,10 +920,14 @@ window.switchStation = function(st, forceBypass = false) {
     if (!forceBypass && !IGuideEditorBridge.canSwitchTo(st)) return;
     if (st === currentStation && !forceBypass) return;
     
-    // Autosave edits of previous station
-    if (!STATION_CONFIG[currentStation]?.pendingSurvey) {
+    // Save unsaved draft of previous station ONLY if the user actually edited it
+    if (roadDraftDirty && !STATION_CONFIG[currentStation]?.pendingSurvey) {
         const curData = draw.getAll();
-        localStorage.setItem('road_draw_autosave_' + currentStation, JSON.stringify(curData));
+        IGuideEditorBridge.saveDraft('road_draw_autosave_' + currentStation, curData, {
+            editorLabel: 'Road & Entrance',
+            station: currentStation,
+            itemCount: (curData.features || []).length
+        });
     }
 
     currentStation = st;
@@ -1025,51 +1029,81 @@ window.toggleBuildingOutlines = function(visible) {
     });
 };
 
-// Road loader
-window.loadStationRoads = function(station) {
+// Road loader with explicit Continue vs. Remove unsaved progress prompt
+let roadDraftDirty = false;
+let roadLiveBaseline = null;
+let roadLoadSeq = 0;
+
+window.loadStationRoads = async function(station) {
+    const mySeq = ++roadLoadSeq;
+    roadDraftDirty = false;
+    roadLiveBaseline = null;
     draw.deleteAll();
     if (map.getSource('draw-labels')) {
         map.getSource('draw-labels').setData({ type: 'FeatureCollection', features: [] });
     }
 
     const storageKey = 'road_draw_autosave_' + station;
-    const autosave = localStorage.getItem(storageKey);
-    if (autosave) {
-        try {
-            const data = JSON.parse(autosave);
-            if (data && data.features && data.features.length > 0) {
-                draw.add(data);
-                updateLabels();
-                console.log(`[${station.toUpperCase()}] Restored roads from local autosave.`);
-                return;
-            }
-        } catch (e) {}
-    }
-
     const cfg = STATION_CONFIG[station] || STATION_CONFIG.lares;
     if (cfg.pendingSurvey || !cfg.roadsEndpoint) {
-        updateLabels();
+        updateLabels(false);
         return;
     }
-    const endpoint = `${cfg.roadsEndpoint}?t=${Date.now()}`;
-    fetch(endpoint)
-        .then(res => res.json())
-        .then(data => {
-            if (data && data.features && data.features.length > 0) {
-                draw.add(data);
-                updateLabels();
-                console.log(`[${station.toUpperCase()}] Loaded ${data.features.length} road features from server.`);
-            } else {
-                updateLabels();
-            }
-        })
-        .catch(err => {
-            console.log(`Notice: Could not load initial ${station} roads:`, err);
-            updateLabels();
+
+    let liveData = { type: 'FeatureCollection', features: [] };
+    try {
+        const res = await fetch(`${cfg.roadsEndpoint}?t=${Date.now()}`);
+        const parsed = await res.json();
+        if (parsed && Array.isArray(parsed.features)) liveData = parsed;
+    } catch (err) {
+        console.log(`Notice: Could not load initial ${station} roads:`, err);
+    }
+    if (mySeq !== roadLoadSeq || station !== currentStation) return;
+
+    roadLiveBaseline = liveData;
+    if (liveData.features.length > 0) {
+        draw.add(liveData);
+    }
+    updateLabels(false);
+
+    const draft = IGuideEditorBridge.readDraft(storageKey);
+    if (draft && draft.data && Array.isArray(draft.data.features)) {
+        const differs = IGuideEditorBridge.isDraftDifferentFromLive(draft.data, liveData);
+        if (!differs) {
+            IGuideEditorBridge.clearDraft(storageKey);
+            return;
+        }
+        const roadCnt = draft.data.features.filter(f => f?.geometry?.type === 'LineString').length;
+        const entCnt = draft.data.features.filter(f => f?.geometry?.type === 'Point').length;
+        const choice = await IGuideEditorBridge.promptUnsavedDraft({
+            editorName: 'Road & Entrance',
+            station,
+            savedAt: draft.savedAt,
+            itemSummary: `${roadCnt} road(s) & ${entCnt} entrance pin(s) in unsaved draft`
         });
+        if (mySeq !== roadLoadSeq || station !== currentStation) return;
+        if (choice === 'continue') {
+            draw.deleteAll();
+            if (draft.data.features.length > 0) draw.add(draft.data);
+            roadDraftDirty = true;
+            updateLabels(false);
+            if (draft.isLegacy) {
+                IGuideEditorBridge.saveDraft(storageKey, draft.data, {
+                    editorLabel: 'Road & Entrance',
+                    station,
+                    itemCount: draft.data.features.length
+                });
+            }
+            console.log(`[${station.toUpperCase()}] Continued unsaved road progress by user choice.`);
+        } else {
+            IGuideEditorBridge.clearDraft(storageKey);
+            roadDraftDirty = false;
+            console.log(`[${station.toUpperCase()}] Removed unsaved road progress and kept live server network.`);
+        }
+    }
 };
 
-function updateLabels() {
+function updateLabels(markDirty = false) {
     const data = draw.getAll();
     const points = {
         type: 'FeatureCollection',
@@ -1079,17 +1113,30 @@ function updateLabels() {
         map.getSource('draw-labels').setData(points);
     }
     
-    // Autosave per station
-    localStorage.setItem('road_draw_autosave_' + currentStation, JSON.stringify(data));
+    // Save local draft ONLY on genuine user edits that differ from the live baseline
+    if (markDirty && !STATION_CONFIG[currentStation]?.pendingSurvey) {
+        const storageKey = 'road_draw_autosave_' + currentStation;
+        if (roadLiveBaseline && !IGuideEditorBridge.isDraftDifferentFromLive(data, roadLiveBaseline)) {
+            IGuideEditorBridge.clearDraft(storageKey);
+            roadDraftDirty = false;
+        } else {
+            roadDraftDirty = true;
+            IGuideEditorBridge.saveDraft(storageKey, data, {
+                editorLabel: 'Road & Entrance',
+                station: currentStation,
+                itemCount: data.features.length
+            });
+        }
+    }
 
     // Update Output
     const outputField = document.getElementById('output');
     if (outputField) outputField.value = JSON.stringify(data, null, 2);
 }
 
-map.on('draw.create', updateLabels);
-map.on('draw.delete', updateLabels);
-map.on('draw.update', updateLabels);
+map.on('draw.create', () => updateLabels(true));
+map.on('draw.delete', () => updateLabels(true));
+map.on('draw.update', () => updateLabels(true));
 
 map.on('load', () => {
     // Helper to find the first draw layer so all auxiliary layers sit UNDER MapboxDraw
@@ -1317,7 +1364,8 @@ window.reloadFromOriginalBaseline = async function() {
     });
     if (!ok) return;
     
-    localStorage.removeItem('road_draw_autosave_' + currentStation);
+    IGuideEditorBridge.clearDraft('road_draw_autosave_' + currentStation);
+    roadDraftDirty = false;
     draw.deleteAll();
     if (map.getSource('draw-labels')) {
         map.getSource('draw-labels').setData({ type: 'FeatureCollection', features: [] });
@@ -1327,10 +1375,11 @@ window.reloadFromOriginalBaseline = async function() {
     fetch(endpoint)
         .then(res => res.json())
         .then(data => {
-            if (data && data.features && data.features.length > 0) {
-                draw.add(data);
-                updateLabels();
+            roadLiveBaseline = (data && Array.isArray(data.features)) ? data : { type: 'FeatureCollection', features: [] };
+            if (roadLiveBaseline.features.length > 0) {
+                draw.add(roadLiveBaseline);
             }
+            updateLabels(false);
         });
 };
 
@@ -1388,17 +1437,23 @@ async function saveDirectlyToMap() {
             if (res.noChanges) {
                 btn.textContent = 'ℹ️ No Changes Detected';
                 btn.style.background = '#475569';
+                IGuideEditorBridge.clearDraft('road_draw_autosave_' + currentStation);
+                roadDraftDirty = false;
             } else if (res.queued) {
                 btn.textContent = `✅ Queued for Review (#${res.changeRequestId})`;
                 btn.style.background = '#0ea5e9';
-                // Clear local autosave & reload clean live roads so unapproved sketches aren't bundled into future submissions
-                try { localStorage.removeItem('road_draw_autosave_' + currentStation); } catch (_) {}
+                // Clear local draft & reload clean live roads so unapproved sketches aren't bundled into future submissions
+                IGuideEditorBridge.clearDraft('road_draw_autosave_' + currentStation);
+                roadDraftDirty = false;
                 if (typeof window.loadStationRoads === 'function') {
                     setTimeout(() => window.loadStationRoads(currentStation), 450);
                 }
             } else {
                 btn.textContent = `✅ Saved ${res.count} features to ${targetFile}!`;
                 btn.style.background = "#10b981";
+                IGuideEditorBridge.clearDraft('road_draw_autosave_' + currentStation);
+                roadDraftDirty = false;
+                roadLiveBaseline = data;
             }
             setTimeout(() => {
                 btn.textContent = `💾 Save Directly to Map (${targetFile})`;

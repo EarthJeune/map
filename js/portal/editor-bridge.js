@@ -572,12 +572,203 @@
         });
     }
 
+    function formatRelativeTime(ts) {
+        const n = Number(ts);
+        if (!Number.isFinite(n) || n <= 0) return '';
+        const diffSec = Math.max(0, Math.floor((Date.now() - n) / 1000));
+        if (diffSec < 45) return ' (edited just now)';
+        const diffMin = Math.round(diffSec / 60);
+        if (diffMin < 60) return ` (edited ${diffMin} min${diffMin === 1 ? '' : 's'} ago)`;
+        const diffHr = Math.round(diffMin / 60);
+        if (diffHr < 24) return ` (edited ${diffHr} hr${diffHr === 1 ? '' : 's'} ago)`;
+        const diffDay = Math.round(diffHr / 24);
+        return ` (edited ${diffDay} day${diffDay === 1 ? '' : 's'} ago)`;
+    }
+
+    function saveDraft(storageKey, payload, meta = {}) {
+        if (!storageKey) return false;
+        try {
+            const wrapped = {
+                __iguideDraft: true,
+                savedAt: Date.now(),
+                editorLabel: meta.editorLabel || '',
+                station: meta.station || '',
+                itemCount: meta.itemCount ?? null,
+                data: payload
+            };
+            localStorage.setItem(storageKey, JSON.stringify(wrapped));
+            return true;
+        } catch (e) {
+            console.warn('[IGuideEditorBridge] Failed to save draft:', e);
+            return false;
+        }
+    }
+
+    function readDraft(storageKey) {
+        if (!storageKey) return null;
+        try {
+            const raw = localStorage.getItem(storageKey);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return null;
+            if (parsed.__iguideDraft === true && 'data' in parsed) {
+                return {
+                    data: parsed.data,
+                    savedAt: parsed.savedAt || null,
+                    editorLabel: parsed.editorLabel || '',
+                    station: parsed.station || '',
+                    itemCount: parsed.itemCount ?? null,
+                    isLegacy: false
+                };
+            }
+            return {
+                data: parsed,
+                savedAt: null,
+                editorLabel: '',
+                station: '',
+                itemCount: null,
+                isLegacy: true
+            };
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function clearDraft(storageKey) {
+        if (!storageKey) return;
+        try {
+            localStorage.removeItem(storageKey);
+        } catch (_) {}
+    }
+
+    function roundCoordsDeep(val) {
+        if (typeof val === 'number') return Number(val.toFixed(6));
+        if (Array.isArray(val)) return val.map(roundCoordsDeep);
+        return val;
+    }
+
+    function canonicalizeDraftComparable(obj) {
+        if (!obj) return '';
+        if (obj.type === 'FeatureCollection' && Array.isArray(obj.features)) {
+            const norm = obj.features.map(f => {
+                const p = (f && f.properties && typeof f.properties === 'object') ? f.properties : {};
+                const cleanProps = {};
+                Object.keys(p).sort().forEach(k => {
+                    if (k === 'station' || k === 'user_color' || k === 'user_roof_color' || k === 'user_color_code' || k === 'user_category') return;
+                    const v = p[k];
+                    if (v !== undefined && v !== null && v !== '') cleanProps[k] = v;
+                });
+                return {
+                    t: f?.geometry?.type || '',
+                    c: roundCoordsDeep(f?.geometry?.coordinates || []),
+                    p: cleanProps
+                };
+            });
+            norm.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+            return JSON.stringify(norm);
+        }
+        if (Array.isArray(obj)) {
+            return JSON.stringify(roundCoordsDeep(obj));
+        }
+        try {
+            return JSON.stringify(obj);
+        } catch (_) {
+            return '';
+        }
+    }
+
+    function isDraftDifferentFromLive(draftData, liveData) {
+        try {
+            return canonicalizeDraftComparable(draftData) !== canonicalizeDraftComparable(liveData);
+        } catch (_) {
+            return true;
+        }
+    }
+
+    /**
+     * Explicit recovery modal shown whenever a user returns to an editor that has unsaved local progress.
+     * Forces an explicit choice: 'continue' (restore unsaved work) or 'remove' (discard draft & load live map).
+     * Returns Promise<'continue' | 'remove'>.
+     */
+    function promptUnsavedDraft({
+        editorName = 'Map Editor',
+        station = 'lares',
+        savedAt = null,
+        itemSummary = ''
+    } = {}) {
+        return new Promise((resolve) => {
+            ensureBannerStyles();
+            const existing = document.getElementById('iguide-editor-draft-modal');
+            if (existing) existing.remove();
+
+            const stKey = String(station || 'lares').toLowerCase();
+            const stationLabel = STATION_LABELS[stKey] || `DA-${stKey.toUpperCase()}`;
+            const whenText = formatRelativeTime(savedAt);
+            const summaryBadge = itemSummary
+                ? `<div style="margin-top:8px; display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.38); color:#fcd34d; font-size:11.5px; font-weight:700;">${escapeHtml(itemSummary)}</div>`
+                : '';
+
+            const overlay = document.createElement('div');
+            overlay.id = 'iguide-editor-draft-modal';
+            overlay.className = 'iguide-editor-modal-overlay';
+            overlay.setAttribute('role', 'alertdialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-labelledby', 'ied-draft-title');
+            overlay.setAttribute('aria-describedby', 'ied-draft-desc');
+
+            overlay.innerHTML = `
+                <div class="iguide-editor-modal-card" style="max-width:485px; background:linear-gradient(180deg, rgba(13,22,36,0.99) 0%, rgba(7,13,24,0.99) 100%); border:1px solid rgba(245,158,11,0.48);">
+                    <div style="padding:18px 20px 14px; display:flex; align-items:flex-start; gap:13px;">
+                        <div style="width:42px; height:42px; border-radius:11px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.45); color:#fbbf24;">
+                            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                        </div>
+                        <div style="flex:1; min-width:0;">
+                            <div id="ied-draft-title" style="font-size:15.5px; font-weight:700; color:#f8fafc; line-height:1.25;">Unsaved ${escapeHtml(editorName)} Progress Found</div>
+                            <div id="ied-draft-desc" style="font-size:12.5px; color:#cbd5e1; line-height:1.55; margin-top:6px;">
+                                You left unsaved changes in <strong style="color:#f8fafc;">${escapeHtml(stationLabel)}</strong>${escapeHtml(whenText)} before switching away without saving. Would you like to continue where you left off or remove your unsaved progress and reload the live map?
+                            </div>
+                            ${summaryBadge}
+                        </div>
+                    </div>
+                    <div style="padding:12px 20px 16px; display:flex; justify-content:flex-end; gap:9px; flex-wrap:wrap; border-top:1px solid rgba(148,163,184,0.16); background:rgba(2,6,23,0.48);">
+                        <button type="button" id="ied-remove-btn" style="padding:8px 15px; border-radius:8px; border:1px solid rgba(244,63,94,0.48); background:rgba(225,29,72,0.18); color:#fda4af; font-size:12.5px; font-weight:700; cursor:pointer;">Remove Progress</button>
+                        <button type="button" id="ied-continue-btn" style="padding:8px 16px; border-radius:8px; border:none; background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(16,185,129,0.28);">Continue Progress</button>
+                    </div>
+                </div>
+            `;
+
+            let settled = false;
+            const finish = (choice) => {
+                if (settled) return;
+                settled = true;
+                overlay.classList.remove('is-open');
+                setTimeout(() => {
+                    if (overlay.parentNode) overlay.remove();
+                    resolve(choice);
+                }, 180);
+            };
+
+            document.body.appendChild(overlay);
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => overlay.classList.add('is-open'));
+            });
+            document.getElementById('ied-remove-btn')?.addEventListener('click', () => finish('remove'));
+            document.getElementById('ied-continue-btn')?.addEventListener('click', () => finish('continue'));
+            document.getElementById('ied-continue-btn')?.focus();
+        });
+    }
+
     global.IGuideEditorBridge = {
         getState() {
             return { ...state };
         },
         isDirectPublisher,
         formatSaveResultMessage,
+        saveDraft,
+        readDraft,
+        clearDraft,
+        isDraftDifferentFromLive,
+        promptUnsavedDraft,
         ready() {
             return readinessPromise;
         },

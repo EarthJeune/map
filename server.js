@@ -373,14 +373,22 @@ const requireDiskGeometryWrite = (stationParam = null, defaultStation = null) =>
 app.get('/api/pin', async (req, res) => {
     const station = req.query.station;
     const isQares = (station === 'qares');
+    const stId = isQares ? 'qares' : 'lares';
     const key = isQares ? 'qares_kiosk_pin' : 'kiosk_pin';
     const fallbackFile = isQares ? 'qares_pin.json' : 'pin.json';
     const defaultCoords = isQares ? [121.3713315, 13.9432268] : [121.16643361549615, 13.958120847881375];
 
     try {
+        const stRows = await query(`SELECT kiosk_pin_lng, kiosk_pin_lat FROM stations WHERE station_id = ?`, [stId]);
+        if (stRows.length > 0 && Number.isFinite(Number(stRows[0].kiosk_pin_lng)) && Number.isFinite(Number(stRows[0].kiosk_pin_lat))) {
+            return res.json({ coordinates: [Number(stRows[0].kiosk_pin_lng), Number(stRows[0].kiosk_pin_lat)], station: stId });
+        }
+    } catch (err) {}
+
+    try {
         const rows = await query(`SELECT \`value\` FROM settings WHERE \`key\` = ?`, [key]);
         if (rows.length > 0) {
-            return res.json({ coordinates: JSON.parse(rows[0].value), station: isQares ? 'qares' : 'lares' });
+            return res.json({ coordinates: JSON.parse(rows[0].value), station: stId });
         }
     } catch (err) {}
 
@@ -388,15 +396,22 @@ app.get('/api/pin', async (req, res) => {
         const filePath = path.join(__dirname, fallbackFile);
         if (fs.existsSync(filePath)) {
             const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-            if (data.coordinates) return res.json({ coordinates: data.coordinates, station: isQares ? 'qares' : 'lares' });
+            if (data.coordinates) return res.json({ coordinates: data.coordinates, station: stId });
         }
     } catch (e) {}
 
-    res.json({ coordinates: defaultCoords, station: isQares ? 'qares' : 'lares' });
+    res.json({ coordinates: defaultCoords, station: stId });
 });
 
 // Dedicated endpoint to get QARES kiosk pin
 app.get('/api/qares/pin', async (req, res) => {
+    try {
+        const stRows = await query(`SELECT kiosk_pin_lng, kiosk_pin_lat FROM stations WHERE station_id = 'qares'`);
+        if (stRows.length > 0 && Number.isFinite(Number(stRows[0].kiosk_pin_lng)) && Number.isFinite(Number(stRows[0].kiosk_pin_lat))) {
+            return res.json({ coordinates: [Number(stRows[0].kiosk_pin_lng), Number(stRows[0].kiosk_pin_lat)], station: 'qares' });
+        }
+    } catch (err) {}
+
     try {
         const rows = await query(`SELECT \`value\` FROM settings WHERE \`key\` = 'qares_kiosk_pin'`);
         if (rows.length > 0) {
@@ -417,6 +432,13 @@ app.get('/api/qares/pin', async (req, res) => {
 
 // Dedicated endpoint to get RARES kiosk pin
 app.get('/api/rares/pin', async (req, res) => {
+    try {
+        const stRows = await query(`SELECT kiosk_pin_lng, kiosk_pin_lat FROM stations WHERE station_id = 'rares'`);
+        if (stRows.length > 0 && Number.isFinite(Number(stRows[0].kiosk_pin_lng)) && Number.isFinite(Number(stRows[0].kiosk_pin_lat))) {
+            return res.json({ coordinates: [Number(stRows[0].kiosk_pin_lng), Number(stRows[0].kiosk_pin_lat)], station: 'rares' });
+        }
+    } catch (err) {}
+
     try {
         const rows = await query(`SELECT \`value\` FROM settings WHERE \`key\` = 'rares_kiosk_pin'`);
         if (rows.length > 0) {

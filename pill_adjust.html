@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.1.2/mapbox-gl.css" rel="stylesheet">
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.1.2/mapbox-gl.js"></script>
-  <script src="/js/portal/editor-bridge.js?v=306"></script>
+  <script src="/js/portal/editor-bridge.js?v=307"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body, html {
@@ -716,6 +716,7 @@
 
           el.classList.toggle('is-custom', movedDist > 0.25);
           dirtyKeys.add(g.key);
+          persistPillDraft();
           selectPill(g.key, [cleanLng, cleanLat]);
           syncPillStationUi();
           showToast(`Moved #${g.num ?? '—'} ${g.name} (${movedDist.toFixed(1)}m from center)`);
@@ -730,6 +731,76 @@
       if (quickSelect) quickSelect.innerHTML = selectHtml;
       document.getElementById('pillCountChip').textContent = `${sortedGroups.length} pills`;
       syncPillStationUi();
+
+      await checkAndPromptPillDraft(currentStation);
+    }
+
+    function persistPillDraft() {
+      const storageKey = 'pill_adjust_autosave_' + currentStation;
+      if (dirtyKeys.size === 0) {
+        IGuideEditorBridge.clearDraft(storageKey);
+        return;
+      }
+      const overrides = {};
+      dirtyKeys.forEach(k => {
+        const item = markersMap.get(k);
+        if (!item) return;
+        const p = item.feat?.properties || {};
+        overrides[k] = Array.isArray(p.marker_coords) ? p.marker_coords : null;
+      });
+      IGuideEditorBridge.saveDraft(storageKey, overrides, {
+        editorLabel: 'Pill Label Offset',
+        station: currentStation,
+        itemCount: Object.keys(overrides).length
+      });
+    }
+
+    async function checkAndPromptPillDraft(station) {
+      const storageKey = 'pill_adjust_autosave_' + station;
+      const draft = IGuideEditorBridge.readDraft(storageKey);
+      if (!draft || !draft.data || typeof draft.data !== 'object') return;
+      const keys = Object.keys(draft.data).filter(k => markersMap.has(k));
+      if (keys.length === 0) {
+        IGuideEditorBridge.clearDraft(storageKey);
+        return;
+      }
+      const choice = await IGuideEditorBridge.promptUnsavedDraft({
+        editorName: 'Pill Label Offset',
+        station,
+        savedAt: draft.savedAt,
+        itemSummary: `${keys.length} unsaved pill position(s) in draft`
+      });
+      if (station !== currentStation) return;
+      if (choice === 'continue') {
+        keys.forEach(k => {
+          const item = markersMap.get(k);
+          if (!item) return;
+          const coords = draft.data[k];
+          if (Array.isArray(coords) && coords.length >= 2) {
+            const cleanLng = parseFloat(Number(coords[0]).toFixed(8));
+            const cleanLat = parseFloat(Number(coords[1]).toFixed(8));
+            item.marker.setLngLat([cleanLng, cleanLat]);
+            const movedDist = distanceMeters([cleanLng, cleanLat], item.centroid);
+            item.el.classList.toggle('is-custom', movedDist > 0.25);
+            item.group.features.forEach(f => {
+              if (!f.properties) f.properties = {};
+              f.properties.marker_coords = [cleanLng, cleanLat];
+            });
+          } else {
+            item.marker.setLngLat(item.centroid);
+            item.el.classList.remove('is-custom');
+            item.group.features.forEach(f => {
+              if (f.properties && 'marker_coords' in f.properties) delete f.properties.marker_coords;
+            });
+          }
+          dirtyKeys.add(k);
+        });
+        syncPillStationUi();
+        showToast(`Continued unsaved pill progress (${keys.length} pill edit(s)).`);
+      } else {
+        IGuideEditorBridge.clearDraft(storageKey);
+        showToast('Removed unsaved pill progress — loaded live pill positions.');
+      }
     }
 
     function selectPill(groupKey, lngLatPair) {
@@ -791,6 +862,7 @@
       });
 
       dirtyKeys.add(selectedGroupKey);
+      persistPillDraft();
       updateInspector(selectedGroupKey, c);
       syncPillStationUi();
       showToast(`Reset #${item.group.num ?? '—'} ${item.group.name} back to polygon center.`);
@@ -820,11 +892,15 @@
           method: 'POST',
           body: JSON.stringify(currentBuildingsData, null, 2)
         });
-        if (!res?.noChanges) dirtyKeys.clear();
+        dirtyKeys.clear();
+        IGuideEditorBridge.clearDraft('pill_adjust_autosave_' + currentStation);
         showToast(IGuideEditorBridge.formatSaveResultMessage(
           res,
           `✅ Saved ${STATIONS[currentStation].name} pill coordinates to GeoJSON + Database!`
         ));
+        if (res && res.queued) {
+          setTimeout(() => loadBuildings(), 450);
+        }
       } catch (err) {
         console.error(err);
         showToast(`❌ ${err.message || 'Save blocked / server error'}`);
@@ -846,6 +922,8 @@
           danger: true
         });
         if (!ok) return;
+        IGuideEditorBridge.clearDraft('pill_adjust_autosave_' + currentStation);
+        dirtyKeys.clear();
       }
       currentStation = stationId;
       try {

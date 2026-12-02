@@ -62,6 +62,11 @@ test('Reviewer Clarity Wiring: landmarks, CRUD spatial maps, office_desc, subplo
     assert.ok(crJs.includes('SCHEDULED FOR REMOVAL'), 'Photo deletion removal badge missing');
     assert.ok(crJs.includes('Authentic 3D Model ('), 'Friendly 3D model diff formatter missing');
     assert.ok(crJs.includes('Adjacent Plots Merged'), 'Human-readable source_plot_ids formatter missing');
+    const v8Count = (crJs.match(/version:\s*8,/g) || []).length;
+    const glyphCount = (crJs.match(/glyphs:\s*'mapbox:\/\/fonts\/mapbox\/\{fontstack\}\/\{range\}\.pbf'/g) || []).length;
+    const tokenInitCount = (crJs.match(/window\.mapboxgl\.accessToken\s*=\s*MAPBOX_ACCESS_TOKEN/g) || []).length;
+    assert.ok(v8Count >= 3 && glyphCount >= v8Count, `Every version: 8 diff map style (${v8Count}) must declare Mapbox glyphs (${glyphCount}) so symbol layers never crash map.on('load')`);
+    assert.ok(tokenInitCount >= v8Count, `Every diff map (${v8Count}) must set window.mapboxgl.accessToken (${tokenInitCount}) so Mapbox glyphs load on first open`);
 
     assert.ok(serverJs.includes("id: 'lares', file: 'lares_plots.json'"), 'LARES plots API missing');
     assert.ok(serverJs.includes("id: 'qares', file: 'qares_plots.json'"), 'QARES plots API missing');
@@ -107,4 +112,28 @@ test('DA-RARES Agricultural Plots live 3D map parity', () => {
     assert.ok(mapSettings.includes('window.updateRARESPlotLayerStyles'), 'Map Display Settings must toggle RARES plot styles');
     assert.ok(appJs.includes('window.syncRARESPlotsFromDb'), 'app.js must sync RARES plots from MySQL bootstrap');
     assert.ok(plotLayers.includes('window.removePlotMarkers = removePlotMarkers'), 'plot-layers.js must expose removePlotMarkers for station switches');
+    assert.ok(stationsJs.includes('function isValidLngLatCoord'), 'stations.js must validate LngLat bounds so stub plots never crash markers');
+    assert.ok(stationsJs.includes('ring.length >= 4 && ring.every(isValidLngLatCoord)'), 'parseRaresPlotGeometry must skip malformed 1-point [lng,lng] stub polygons');
+    assert.ok(stationsJs.indexOf('raresBuildingsBaseline = data') < stationsJs.indexOf('mountRARESPlotLayers(enrichedPlots'), 'RARES buildings must hydrate before plots mount');
+});
+
+test('Unsaved Editor Progress: Continue vs. Remove prompt wired across all 5 visual map editors', () => {
+    const bridgeJs = fs.readFileSync(path.join(rootDir, 'js', 'portal', 'editor-bridge.js'), 'utf8');
+    assert.ok(bridgeJs.includes('function saveDraft('), 'editor-bridge missing saveDraft');
+    assert.ok(bridgeJs.includes('function readDraft('), 'editor-bridge missing readDraft');
+    assert.ok(bridgeJs.includes('function clearDraft('), 'editor-bridge missing clearDraft');
+    assert.ok(bridgeJs.includes('function isDraftDifferentFromLive('), 'editor-bridge missing isDraftDifferentFromLive');
+    assert.ok(bridgeJs.includes('function promptUnsavedDraft('), 'editor-bridge missing promptUnsavedDraft');
+    assert.ok(bridgeJs.includes('Continue Progress'), 'promptUnsavedDraft must show Continue Progress button');
+    assert.ok(bridgeJs.includes('Remove Progress'), 'promptUnsavedDraft must show Remove Progress button');
+
+    const editors = ['road_draw.html', 'draw.html', 'plot_draw.html', 'tree_draw.html', 'pill_adjust.html'];
+    for (const file of editors) {
+        const html = fs.readFileSync(path.join(rootDir, file), 'utf8');
+        assert.ok(html.includes('editor-bridge.js?v=307'), `${file} must load editor-bridge.js?v=307`);
+        assert.ok(html.includes('IGuideEditorBridge.promptUnsavedDraft('), `${file} must prompt Continue vs Remove on unsaved progress`);
+        assert.ok(html.includes('IGuideEditorBridge.saveDraft('), `${file} must save unsaved edits via IGuideEditorBridge.saveDraft`);
+        assert.ok(html.includes('IGuideEditorBridge.clearDraft('), `${file} must clear drafts via IGuideEditorBridge.clearDraft`);
+        assert.ok(!/localStorage\.setItem\([^)]*autosave/i.test(html), `${file} must not silently write raw autosave keys bypassing IGuideEditorBridge`);
+    }
 });

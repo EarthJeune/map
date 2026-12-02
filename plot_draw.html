@@ -8,7 +8,7 @@
 <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
 <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css" type="text/css">
-<script src="/js/portal/editor-bridge.js?v=306"></script>
+<script src="/js/portal/editor-bridge.js?v=307"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
@@ -2687,17 +2687,26 @@ function getFeatureRing(feat) {
     return c;
 }
 
-// Save state to browser localStorage (fully supporting any number of sides)
-function saveSquaresToStorage() {
+let plotSuppressDraftSave = false;
+let plotDraftDirty = false;
+let plotLiveBaselineSquares = null;
+let plotLoadSeq = 0;
+
+function serializeCurrentPlotsAsSquares() {
     const all = draw.getAll();
-    if (!all.features) return;
-    const squares = all.features.map(feat => {
+    if (!all || !Array.isArray(all.features)) return [];
+    return all.features.map(feat => {
         const meta = featureMeta[feat.id] || { name: 'Square' };
         const ring = getFeatureRing(feat);
         const sides = Math.max(0, ring.length - 1);
         const out = {
             id: feat.id,
             name: meta.name,
+            plot_number: meta.plot_number,
+            short_name: meta.short_name,
+            category: meta.category,
+            area_sqm: meta.area_sqm,
+            description: meta.description,
             sides: sides,
             polygon: ring
         };
@@ -2711,13 +2720,29 @@ function saveSquaresToStorage() {
         }
         return out;
     });
-    try {
-        localStorage.setItem(getStorageKey(), JSON.stringify(squares));
+}
+
+// Save unsaved plot edits to browser localStorage ONLY when user actually modifies something
+function saveSquaresToStorage() {
+    if (plotSuppressDraftSave) return;
+    if (STATION_CONFIG[currentStation]?.pendingSurvey) return;
+    const squares = serializeCurrentPlotsAsSquares();
+    const storageKey = getStorageKey();
+    if (plotLiveBaselineSquares && !IGuideEditorBridge.isDraftDifferentFromLive(squares, plotLiveBaselineSquares)) {
+        IGuideEditorBridge.clearDraft(storageKey);
+        plotDraftDirty = false;
         const statusText = document.getElementById('save-status-text');
-        if (statusText) statusText.textContent = `All ${squares.length} plots saved • Persists on refresh`;
-    } catch(e) {
-        console.warn('LocalStorage save error:', e);
+        if (statusText) statusText.textContent = `All ${squares.length} plots synced with live map`;
+        return;
     }
+    plotDraftDirty = true;
+    IGuideEditorBridge.saveDraft(storageKey, squares, {
+        editorLabel: 'Agricultural Plot',
+        station: currentStation,
+        itemCount: squares.length
+    });
+    const statusText = document.getElementById('save-status-text');
+    if (statusText) statusText.textContent = `${squares.length} plots • Unsaved local progress`;
 }
 
 // Manual Save Button Handler
@@ -2735,7 +2760,6 @@ window.manualSaveLayout = async function() {
     });
     if (!confirmed) return;
 
-    saveSquaresToStorage();
     const btn = document.getElementById('btn-manual-save');
     const originalHtml = btn ? btn.innerHTML : '';
 
@@ -2789,10 +2813,6 @@ window.manualSaveLayout = async function() {
             })
         };
 
-        try {
-            localStorage.setItem(`plot_draw_autosave_${stId}`, JSON.stringify(geojson));
-        } catch(e) {}
-
         if (btn) {
             btn.innerHTML = '<span>⏳</span> Saving to Server...';
             btn.style.background = '#0284c7';
@@ -2817,11 +2837,13 @@ window.manualSaveLayout = async function() {
                 res,
                 `💾 Saved ${geojson.features.length} plots directly to ${plotsFile}!`
             ), res?.queued ? '#0ea5e9' : '#059669');
+            IGuideEditorBridge.clearDraft(`plot_draw_autosave_${stId}`);
+            IGuideEditorBridge.clearDraft(getStorageKey());
+            plotDraftDirty = false;
             if (res?.queued) {
-                try {
-                    localStorage.removeItem(`plot_draw_autosave_${stId}`);
-                    localStorage.removeItem(getStorageKey());
-                } catch (_) {}
+                setTimeout(() => loadSquaresState(true), 450);
+            } else if (!res?.noChanges) {
+                plotLiveBaselineSquares = serializeCurrentPlotsAsSquares();
             }
             const statusText = document.getElementById('save-status-text');
             if (statusText) {
@@ -2902,23 +2924,30 @@ function syncPlottedSquares() {
                 </div>
             `;
 
-            // Update on-map label marker
+            // Update on-map label marker (guard against out-of-range stub coords like [121.3375, 121.3375])
             const centroid = getCentroid(ring);
-            if (!isNaN(centroid[0]) && !isNaN(centroid[1])) {
-                if (mapMarkers[id]) {
-                    mapMarkers[id].setLngLat(centroid);
-                    const el = mapMarkers[id].getElement();
-                    if (el) el.textContent = meta.name;
-                } else {
-                    const el = document.createElement('div');
-                    el.className = 'map-plot-label';
-                    el.textContent = meta.name;
-                    el.onclick = () => selectSquare(id);
+            const hasValidCentroid = Array.isArray(centroid) &&
+                Number.isFinite(centroid[0]) && Number.isFinite(centroid[1]) &&
+                Math.abs(centroid[0]) <= 180 && Math.abs(centroid[1]) <= 90;
+            if (hasValidCentroid) {
+                try {
+                    if (mapMarkers[id]) {
+                        mapMarkers[id].setLngLat(centroid);
+                        const el = mapMarkers[id].getElement();
+                        if (el) el.textContent = meta.name;
+                    } else {
+                        const el = document.createElement('div');
+                        el.className = 'map-plot-label';
+                        el.textContent = meta.name;
+                        el.onclick = () => selectSquare(id);
 
-                    const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
-                        .setLngLat(centroid)
-                        .addTo(map);
-                    mapMarkers[id] = marker;
+                        const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
+                            .setLngLat(centroid)
+                            .addTo(map);
+                        mapMarkers[id] = marker;
+                    }
+                } catch (markerErr) {
+                    console.warn('[PlotDrawer] Skipped invalid marker coords for', id, markerErr);
                 }
             }
 
@@ -2992,133 +3021,154 @@ function syncPlottedSquares() {
     }
 }
 
-// Load squares on page load (from localStorage or baseline)
+function hydratePlotFeaturesOnCanvas(items) {
+    draw.deleteAll();
+    Object.keys(featureMeta).forEach(k => delete featureMeta[k]);
+    (items || []).forEach((item, idx) => {
+        if (!item) return;
+        if (item.type === 'Feature' && item.geometry) {
+            const fid = item.id || (`${currentStation}_plot_` + (idx + 1));
+            const props = item.properties || {};
+            featureMeta[fid] = {
+                name: props.name || `Plot ${idx + 1}`,
+                plot_number: props.plot_number || (idx + 1),
+                short_name: props.short_name || props.name || `Plot ${idx + 1}`,
+                category: props.category || 'Trial Sites',
+                area_sqm: props.area_sqm || 0,
+                description: props.description || ''
+            };
+            draw.add({
+                type: 'Feature',
+                id: fid,
+                properties: { name: featureMeta[fid].name },
+                geometry: item.geometry
+            });
+            return;
+        }
+        const fid = String(item.id || '').startsWith('field_') ? String(item.id) : ('field_' + (item.id || (Date.now() + '_' + idx)));
+        featureMeta[fid] = {
+            name: item.name || `Plot ${idx + 1}`,
+            plot_number: item.plot_number || (idx + 1),
+            short_name: item.short_name || item.name || `Plot ${idx + 1}`,
+            category: item.category || 'Trial Sites',
+            area_sqm: item.area_sqm || 0,
+            description: item.description || ''
+        };
+        let ring = item.polygon;
+        if (!ring && item.corners) {
+            ring = [
+                item.corners.topLeft,
+                item.corners.topRight,
+                item.corners.bottomRight,
+                item.corners.bottomLeft,
+                item.corners.topLeft
+            ];
+        }
+        if (!Array.isArray(ring) || ring.length === 0) return;
+        if (Array.isArray(ring[0]) && Array.isArray(ring[0][0])) ring = ring[0];
+        if (ring.length >= 4) {
+            const first = ring[0];
+            const last = ring[ring.length - 1];
+            if (first[0] !== last[0] || first[1] !== last[1]) ring = [...ring, [first[0], first[1]]];
+        }
+        draw.add({
+            type: 'Feature',
+            id: fid,
+            properties: { name: featureMeta[fid].name },
+            geometry: { type: 'Polygon', coordinates: [ring] }
+        });
+    });
+    plotSuppressDraftSave = true;
+    try { syncPlottedSquares(); } finally { plotSuppressDraftSave = false; }
+}
+
+// Load plots on page load (always loads live baseline first, then prompts Continue vs. Remove if unsaved draft exists)
 async function loadSquaresState(forceBaseline = false) {
+    const mySeq = ++plotLoadSeq;
+    const targetStation = currentStation;
+    plotDraftDirty = false;
+    plotLiveBaselineSquares = null;
     draw.deleteAll();
     Object.keys(featureMeta).forEach(k => delete featureMeta[k]);
 
-    if (currentStation === 'rares') {
-        let squaresToLoad = null;
-        if (!forceBaseline) {
-            try {
-                const stored = localStorage.getItem('plot_draw_autosave_rares');
-                if (stored) {
-                    const parsed = JSON.parse(stored);
-                    if (parsed && parsed.features && parsed.features.length > 0) {
-                        squaresToLoad = parsed.features;
-                    }
-                }
-            } catch (e) {}
-        }
-        if (!squaresToLoad || squaresToLoad.length === 0) {
-            try {
-                const res = await fetch('/api/rares/plots?t=' + Date.now());
-                const data = await res.json();
-                if (data && data.features) {
-                    squaresToLoad = data.features;
-                }
-            } catch (e) {
-                console.error('Failed to fetch rares plots:', e);
-            }
-        }
-        if (squaresToLoad && squaresToLoad.length > 0) {
-            squaresToLoad.forEach((feat, idx) => {
-                const fid = feat.id || ('rares_plot_' + (idx + 1));
-                const props = feat.properties || {};
-                featureMeta[fid] = {
-                    name: props.name || `Plot ${idx + 1}`,
-                    plot_number: props.plot_number || (idx + 1),
-                    short_name: props.short_name || props.name || `Plot ${idx + 1}`,
-                    category: props.category || 'Trial Sites',
-                    area_sqm: props.area_sqm || 0,
-                    description: props.description || ''
-                };
-                draw.add({
-                    type: 'Feature',
-                    id: fid,
-                    properties: { name: featureMeta[fid].name },
-                    geometry: feat.geometry
-                });
-            });
-            syncPlottedSquares();
-            const statusText = document.getElementById('save-status-text');
-            if (statusText) statusText.textContent = `All ${squaresToLoad.length} plots loaded • Auto-Saves to rares_plots.json`;
-            showToast(`🌿 Loaded ${squaresToLoad.length} RARES agricultural plots`, '#10b981');
-            return;
-        }
-    }
-
-    if (currentStation === 'cares') {
-        syncPlottedSquares();
+    if (targetStation === 'cares') {
+        plotSuppressDraftSave = true;
+        try { syncPlottedSquares(); } finally { plotSuppressDraftSave = false; }
         const statusText = document.getElementById('save-status-text');
         if (statusText) statusText.textContent = 'DA-CARES (Naic) — Pending Field Survey';
         return;
     }
 
-    let squaresToLoad = null;
-    if (!forceBaseline) {
+    const stCfg = STATION_CONFIG[targetStation] || {};
+    let liveItems = [];
+    if (stCfg.plotsApi) {
         try {
-            const stored = localStorage.getItem(getStorageKey());
-            if (stored) {
-                const parsed = JSON.parse(stored);
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                    squaresToLoad = parsed;
-                }
+            const res = await fetch(`${stCfg.plotsApi}?t=${Date.now()}`);
+            const data = await res.json();
+            if (data && Array.isArray(data.features) && data.features.length > 0) {
+                liveItems = data.features;
             }
         } catch (e) {
-            console.warn('Storage read error:', e);
+            console.error(`Failed to fetch ${targetStation} plots:`, e);
         }
     }
+    if (mySeq !== plotLoadSeq || targetStation !== currentStation) return;
 
-    if ((!squaresToLoad || squaresToLoad.length === 0) && currentStation === 'lares') {
-        squaresToLoad = DEFAULT_CALIBRATED_SQUARES;
-    }
-    if (!squaresToLoad) {
-        squaresToLoad = [];
+    if (liveItems.length === 0 && targetStation === 'lares') {
+        liveItems = DEFAULT_CALIBRATED_SQUARES;
     }
 
-    squaresToLoad.forEach((sq, idx) => {
-        const fid = 'field_' + (sq.id || (Date.now() + '_' + idx));
-        featureMeta[fid] = { name: sq.name };
-
-        // Normalize ring to a clean array of points
-        let ring = sq.polygon;
-        if (!ring && sq.corners) {
-            ring = [
-                sq.corners.topLeft,
-                sq.corners.topRight,
-                sq.corners.bottomRight,
-                sq.corners.bottomLeft,
-                sq.corners.topLeft
-            ];
-        }
-        if (Array.isArray(ring[0]) && Array.isArray(ring[0][0])) {
-            ring = ring[0];
-        }
-        // Ensure closed ring
-        if (ring.length >= 4) {
-            const first = ring[0];
-            const last = ring[ring.length - 1];
-            if (first[0] !== last[0] || first[1] !== last[1]) {
-                ring.push([first[0], first[1]]);
-            }
-        }
-
-        draw.add({
-            type: 'Feature',
-            id: fid,
-            properties: { name: sq.name },
-            geometry: {
-                type: 'Polygon',
-                coordinates: [ring]
-            }
-        });
-    });
-
-    syncPlottedSquares();
+    hydratePlotFeaturesOnCanvas(liveItems);
+    plotLiveBaselineSquares = serializeCurrentPlotsAsSquares();
     const statusText = document.getElementById('save-status-text');
-    if (statusText) statusText.textContent = `All ${squaresToLoad.length} plots saved • Persists on refresh`;
-    console.log(`[PlotDrawer] Successfully loaded ${squaresToLoad.length} squares.`);
+    if (statusText) {
+        statusText.textContent = `All ${plotLiveBaselineSquares.length} plots loaded • Live ${stCfg.plotsFile || targetStation}`;
+    }
+
+    if (!forceBaseline) {
+        const primaryKey = getStorageKey();
+        const altKey = `plot_draw_autosave_${targetStation}`;
+        const draft = IGuideEditorBridge.readDraft(primaryKey) || (altKey !== primaryKey ? IGuideEditorBridge.readDraft(altKey) : null);
+        const draftItems = draft && draft.data
+            ? (Array.isArray(draft.data) ? draft.data : (Array.isArray(draft.data.features) ? draft.data.features : null))
+            : null;
+        if (draft && draftItems) {
+            // Normalize draft into comparable squares array
+            const comparableDraft = draftItems.map((it, idx) => {
+                if (it && it.type === 'Feature' && it.geometry) {
+                    const r = getFeatureRing(it);
+                    const p = it.properties || {};
+                    return { id: it.id || (`${targetStation}_plot_${idx + 1}`), name: p.name || `Plot ${idx + 1}`, sides: Math.max(0, r.length - 1), polygon: r };
+                }
+                return { id: it?.id, name: it?.name, sides: it?.sides, polygon: it?.polygon };
+            });
+            const comparableLive = plotLiveBaselineSquares.map(sq => ({ id: sq.id, name: sq.name, sides: sq.sides, polygon: sq.polygon }));
+            if (!IGuideEditorBridge.isDraftDifferentFromLive(comparableDraft, comparableLive)) {
+                IGuideEditorBridge.clearDraft(primaryKey);
+                if (altKey !== primaryKey) IGuideEditorBridge.clearDraft(altKey);
+                return;
+            }
+            const choice = await IGuideEditorBridge.promptUnsavedDraft({
+                editorName: 'Agricultural Plot',
+                station: targetStation,
+                savedAt: draft.savedAt,
+                itemSummary: `${draftItems.length} agricultural plot(s) in unsaved draft`
+            });
+            if (mySeq !== plotLoadSeq || targetStation !== currentStation) return;
+            if (choice === 'continue') {
+                hydratePlotFeaturesOnCanvas(draftItems);
+                plotDraftDirty = true;
+                if (statusText) statusText.textContent = `${draftItems.length} plots • Continued unsaved local progress`;
+                showToast(`Continued unsaved plot progress (${draftItems.length} plots).`, '#10b981');
+            } else {
+                IGuideEditorBridge.clearDraft(primaryKey);
+                if (altKey !== primaryKey) IGuideEditorBridge.clearDraft(altKey);
+                plotDraftDirty = false;
+                showToast('Removed unsaved plot progress — loaded live plots.', '#64748b');
+            }
+        }
+    }
+    console.log(`[PlotDrawer] Successfully loaded ${plotLiveBaselineSquares.length} plots for ${targetStation}.`);
 }
 
 // Station Switcher
