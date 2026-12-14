@@ -417,14 +417,104 @@ function computeGeometryCenter(geo) {
     return count > 0 ? [sumLng / count, sumLat / count] : null;
 }
 
+const GUEST_HIDDEN_FILTER_IDS = new Set(['trial_sites', 'orchard']);
+
+export function applyAccessModeUI(accessMode = 'guest', viewer = null) {
+    const isFull = accessMode === 'full' && Boolean(viewer);
+    state.accessMode = isFull ? 'full' : 'guest';
+    state.authenticatedViewer = isFull ? viewer : null;
+    if (typeof window !== 'undefined') {
+        window.IGUIDE_ACCESS_MODE = state.accessMode;
+    }
+
+    if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.toggle('guest-restricted-mode', !isFull);
+        document.body.classList.toggle('staff-full-view-mode', isFull);
+
+        const roleName = (viewer && viewer.roleName) ? String(viewer.roleName) : 'Staff';
+        const roleColor = (viewer && viewer.roleColor && /^#[0-9a-fA-F]{3,8}$/.test(viewer.roleColor))
+            ? viewer.roleColor
+            : '#10b981';
+
+        [
+            { strip: 'staff-role-strip', dot: 'staff-role-dot', label: 'staff-role-label' },
+            { strip: 'phone-staff-role-strip', dot: 'phone-staff-role-dot', label: 'phone-staff-role-label' }
+        ].forEach(({ strip, dot, label }) => {
+            const stripEl = document.getElementById(strip);
+            if (!stripEl) return;
+            if (isFull) {
+                const dotEl = document.getElementById(dot);
+                const lblEl = document.getElementById(label);
+                if (dotEl) {
+                    dotEl.style.background = roleColor;
+                    dotEl.style.boxShadow = `0 0 8px ${roleColor}`;
+                }
+                if (lblEl) lblEl.textContent = roleName;
+                stripEl.style.display = 'flex';
+            } else {
+                stripEl.style.display = 'none';
+            }
+        });
+
+        const plotsRow = document.getElementById('msp-row-plots');
+        if (plotsRow) {
+            plotsRow.style.display = isFull ? '' : 'none';
+        }
+        const cbPlots = document.getElementById('msp-toggle-plots');
+        if (!isFull) {
+            state.plotsVisible = false;
+            if (cbPlots) cbPlots.checked = false;
+            if (window.activeTypeFilters && typeof window.activeTypeFilters.delete === 'function') {
+                GUEST_HIDDEN_FILTER_IDS.forEach(fid => window.activeTypeFilters.delete(fid));
+            }
+            // Hide any plot map layers/markers immediately in Guest Mode
+            document.querySelectorAll('.plot-map-marker').forEach(el => {
+                el.style.setProperty('display', 'none', 'important');
+            });
+            if (state.map && typeof togglePlotLayers === 'function') {
+                try { togglePlotLayers(false); } catch (_) {}
+            }
+        } else {
+            try {
+                const savedPlots = localStorage.getItem('da_plots_visible');
+                if (savedPlots === 'true' && !state.plotsVisible) {
+                    state.plotsVisible = true;
+                    if (cbPlots) cbPlots.checked = true;
+                    if (state.map && typeof togglePlotLayers === 'function') {
+                        try { togglePlotLayers(true); } catch (_) {}
+                    }
+                }
+            } catch (_) {}
+        }
+    }
+}
+
+export async function signOutFromMap() {
+    try {
+        await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch (_) {}
+    try { sessionStorage.removeItem('da_admin_token'); } catch (_) {}
+    try { localStorage.removeItem('da_admin_token'); } catch (_) {}
+    try { localStorage.removeItem('da_plots_visible'); } catch (_) {}
+    window.location.reload();
+}
+
+if (typeof window !== 'undefined') {
+    window.signOutFromMap = signOutFromMap;
+    window.applyAccessModeUI = applyAccessModeUI;
+}
+
 // Hydrate live station, building, office, photo, and agronomic plot records from 10-table MySQL database
 export function syncDatabaseBootstrap(stationId = 'lares') {
     const activeSt = (stationId || state.currentStationId || 'lares').toLowerCase();
-    return fetch(`/api/bootstrap?station=${encodeURIComponent(activeSt)}&_t=${Date.now()}`, { cache: 'no-store' })
+    return fetch(`/api/bootstrap?station=${encodeURIComponent(activeSt)}&_t=${Date.now()}`, { cache: 'no-store', credentials: 'same-origin' })
         .then(res => res.ok ? res.json() : null)
         .catch(() => null)
         .then(boot => {
             if (!boot || boot.error) return;
+
+            // 0. Apply server-verified Guest vs. Full Staff access mode BEFORE rendering station UI
+            applyAccessModeUI(boot.accessMode || 'guest', boot.viewer || null);
 
             // 1. Sync all 4 stations status, subtitles, UI metadata, and "You Are Here" pins
             if (Array.isArray(boot.allStations)) {
@@ -764,8 +854,15 @@ export function syncDatabaseBootstrap(stationId = 'lares') {
                 }
             }
 
-            // 3. Sync agricultural plots & agronomic records (Full Insert / Split / Update / Delete)
-            if (activeSt === 'lares' && Array.isArray(boot.plots)) {
+            // 3. Sync agricultural plots & agronomic records (Full View only — stripped in Guest Mode)
+            if (state.accessMode !== 'full') {
+                if (Array.isArray(FIELD_COMMODITY_ZONES) && FIELD_COMMODITY_ZONES.length > 0) {
+                    FIELD_COMMODITY_ZONES.splice(0, FIELD_COMMODITY_ZONES.length);
+                }
+                if (Array.isArray(ZONE_POLYGONS) && ZONE_POLYGONS.length > 0) {
+                    ZONE_POLYGONS.splice(0, ZONE_POLYGONS.length);
+                }
+            } else if (activeSt === 'lares' && Array.isArray(boot.plots)) {
                 const dbPlotCodes = new Set(boot.plots.map(p => p.plot_code).filter(Boolean));
                 if (dbPlotCodes.size > 0) {
                     for (let i = FIELD_COMMODITY_ZONES.length - 1; i >= 0; i--) {

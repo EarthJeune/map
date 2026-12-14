@@ -552,7 +552,7 @@ export async function renderDashboardTab(container) {
                 const label = targetStatus === 'live' ? 'Live on Public Map' : 'Under Development';
                 const ok = await showPortalConfirm({
                     title: `Switch ${st.name} Status?`,
-                    message: `Switch ${st.name} to "${label}" on the public campus map?`,
+                    message: `Switch ${st.name} to "${label}" on the public compound map?`,
                     confirmLabel: `Switch to ${targetStatus === 'live' ? 'Live' : 'Under Dev'}`,
                     cancelLabel: 'Cancel',
                     danger: targetStatus !== 'live'

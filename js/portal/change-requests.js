@@ -1,7 +1,7 @@
 /**
  * Governance Console: Visual Change Requests Queue, Interactive Spatial Geometry Diff & Map-Card Inspector,
  * Station Reviewer Approvals, GIS Editor Revise & Resubmit Loop, Transactional Publish,
- * and Truly Visual Read-Only Station Directory (2D/3D Campus Blueprint Radar, Buildings & Photos,
+ * and Truly Visual Read-Only Station Directory (2D/3D Compound Blueprint Radar, Buildings & Photos,
  * Floor-by-Floor Grouped Offices, and Agricultural Plots with Polygon Silhouettes)
  */
 
@@ -339,7 +339,7 @@ function mountMapGeomVisualDiffMap(cr) {
     };
 
     map.on('load', () => {
-        // Always show campus building outlines + landmark names so non-techy reviewers can orient roads, trees, pills & plots
+        // Always show compound building outlines + landmark names so non-techy reviewers can orient roads, trees, pills & plots
         addCampusBuildingContextToMap(map, lastOverviewData);
 
         if (g.prevGeo && Array.isArray(g.prevGeo.features) && g.prevGeo.features.length > 0) {
@@ -476,7 +476,7 @@ function findNearestBuildingForPin(coord, overview) {
         if (!Number.isFinite(lng) || !Number.isFinite(lat) || (lng === 0 && lat === 0)) continue;
         const d = pinDistanceMeters(coord, [lng, lat]);
         if (!best || d < best.distM) {
-            best = { name: b.name || b.building_code || 'Campus Building', distM: Math.round(d) };
+            best = { name: b.name || b.building_code || 'Compound Building', distM: Math.round(d) };
         }
     }
     return best;
@@ -517,7 +517,7 @@ function renderStationPinVisualDiffHtml(cr) {
     const borderCol = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.20)';
     const textMain = isLight ? '#0f172a' : '#f8fafc';
     const textMuted = isLight ? '#475569' : '#94a3b8';
-    const fmtNear = (n) => n ? `Near <strong>${escapeHtml(n.name)}</strong> (~${n.distM} m away)` : 'Campus grounds';
+    const fmtNear = (n) => n ? `Near <strong>${escapeHtml(n.name)}</strong> (~${n.distM} m away)` : 'Compound grounds';
     const headline = info.pinMoved
         ? `Kiosk "You Are Here" Pin Moved ${info.shiftM} m ${info.direction}`
         : `Kiosk "You Are Here" Pin Location (Unchanged)`;
@@ -632,7 +632,7 @@ function mountStationPinVisualDiffMap(cr) {
     };
 
     map.on('load', () => {
-        // Add campus buildings & landmark names from overview so reviewers immediately recognize the location
+        // Add compound buildings & landmark names from overview so reviewers immediately recognize the location
         addCampusBuildingContextToMap(map, lastOverviewData);
 
         const arrowFeats = (info.beforeCoord && info.afterCoord && info.pinMoved)
@@ -1810,7 +1810,7 @@ function renderVisualDiffCardsHtml(rows, action) {
 }
 
 // =========================================================================
-// INTERACTIVE CAMPUS SPATIAL LOCATOR & BEFORE/AFTER GEOMETRY DIFF CANVAS
+// INTERACTIVE COMPOUND SPATIAL LOCATOR & BEFORE/AFTER GEOMETRY DIFF CANVAS
 // =========================================================================
 function buildCampusSpatialDiffSpec(cr, overview) {
     const prev = parseJsonSafe(cr.previous_json);
@@ -2080,7 +2080,7 @@ function renderSpatialContextMapHtml({
         <div class="rv-spatial-canvas-wrap" id="${escapeHtml(stageId)}-wrap" data-full-vb="0 0 ${W} ${H}" data-focus-vb="${initViewBox}">
             <div class="rv-spatial-toolbar">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11px;">
-                    <strong style="display:inline-flex; align-items:center; gap:5px; color:#7dd3fc; text-transform:uppercase; letter-spacing:0.05em;">${icMap} Aerial Campus Locator</strong>
+                    <strong style="display:inline-flex; align-items:center; gap:5px; color:#7dd3fc; text-transform:uppercase; letter-spacing:0.05em;">${icMap} Aerial Compound Locator</strong>
                     <span style="display:inline-flex; align-items:center; gap:4px; color:#fbbf24;"><span style="width:8px; height:8px; border-radius:999px; background:#f59e0b; border:1px solid #fff; display:inline-block;"></span>Kiosk</span>
                     <span style="display:inline-flex; align-items:center; gap:4px; color:#6ee7b7;"><span style="width:10px; height:3px; background:#10b981; display:inline-block;"></span>Target / After</span>
                     ${diffSpec && diffSpec.geomChanged ? `<span style="display:inline-flex; align-items:center; gap:4px; color:#fda4af;"><span style="width:10px; height:3px; background:#f43f5e; display:inline-block;"></span>Before</span>` : ''}
@@ -2193,7 +2193,7 @@ function mountAerialLocatorMap(stageId, wrap, stage, svg) {
                 } catch (_) { }
             }
 
-            // 2. Surrounding campus footprints + landmark labels
+            // 2. Surrounding compound footprints + landmark labels
             const polyFeatures = [];
             const labelFeatures = [];
 
@@ -2687,7 +2687,7 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
                                 <span style="font-size:10.5px; font-weight:700; color:#7dd3fc; letter-spacing:0.06em;">PLOT OVERVIEW</span>
                                 ${updTag(hasChanged('description'))}
                             </div>
-                            <div style="font-size:12px; color:#e2e8f0; line-height:1.45;">${renderHighlightedText('description', m.description || 'Research field plot on the station campus map.')}</div>
+                            <div style="font-size:12px; color:#e2e8f0; line-height:1.45;">${renderHighlightedText('description', m.description || 'Research field plot on the station compound map.')}</div>
                         </div>
                     </div>
                 </div>
@@ -2715,7 +2715,7 @@ function renderEntityVisitorCardHtml(cr, recordData, badgeText = '', opts = {}) 
                     <div style="padding:12px 16px 14px; font-size:12px; color:#e2e8f0; display:grid; gap:8px;">
                         <div class="${updCls(pinChanged)}" style="${pinChanged ? 'padding:6px 8px; border-radius:8px;' : ''}">
                             <strong>Kiosk "You Are Here" Pin:</strong>
-                            ${nearBldg ? `<span>Near <strong>${escapeHtml(nearBldg.name)}</strong> (~${nearBldg.distM} m away)</span>` : '<span>Campus grounds</span>'}
+                            ${nearBldg ? `<span>Near <strong>${escapeHtml(nearBldg.name)}</strong> (~${nearBldg.distM} m away)</span>` : '<span>Compound grounds</span>'}
                             ${pinCoord ? `<div style="font-size:11px; color:#94a3b8; font-family:var(--font-mono); margin-top:2px;">${pinCoord[1].toFixed(5)}°N, ${pinCoord[0].toFixed(5)}°E</div>` : ''}
                         </div>
                         <div><strong>Camera Default:</strong> <span class="mono-code">Zoom ${m.default_zoom ?? '—'} • Pitch ${m.default_pitch ?? '—'}° • Bearing ${m.default_bearing ?? '—'}°</span></div>
@@ -3008,7 +3008,7 @@ function buildCrVisualCardThumbnail(cr) {
                 ? `<div style="display:flex; flex-direction:column; align-items:center; gap:3px;">${largeShapeSvg}<span style="font-size:10px; color:#94a3b8; font-weight:600;">Spatial Polygon Preview</span></div>`
                 : `<div class="ro-card-hero-empty">${table === 'building_offices' ? SVG_ICONS.folder : (table.includes('plot') ? SVG_ICONS.sprout : SVG_ICONS.building)}<span>Visual Record Preview</span></div>`)}
             <span class="cr-vc-action-pill" style="border-color:${actColor}88; color:${actColor};">${escapeHtml(actUpper)}</span>
-            ${imgSrc && miniShapeSvg ? `<div class="cr-vc-minimap-badge" title="Campus Footprint / Polygon">${miniShapeSvg}</div>` : ''}
+            ${imgSrc && miniShapeSvg ? `<div class="cr-vc-minimap-badge" title="Compound Footprint / Polygon">${miniShapeSvg}</div>` : ''}
         </div>
     `;
 }
@@ -3367,7 +3367,7 @@ async function renderChangeRequestWorkspace(container, { isReviewerView = false 
                     <div class="panel-title-icon">${SVG_ICONS.checkSquare}</div>
                     <div>
                         <h3>${isReviewerView ? `Visual Station Reviewer Workspace — DA-${PortalState.currentStation.toUpperCase()}` : `Visual Change Requests & Publish Queue — DA-${PortalState.currentStation.toUpperCase()}`}</h3>
-                        <div class="help-tip">Each request shows a live photo/polygon thumbnail and changed-field chips. Click <strong>Inspect Visual Diff</strong> to review the interactive Campus Spatial Map overlay, Before vs. After visitor map cards, and word-level diffs.</div>
+                        <div class="help-tip">Each request shows a live photo/polygon thumbnail and changed-field chips. Click <strong>Inspect Visual Diff</strong> to review the interactive Compound Spatial Map overlay, Before vs. After visitor map cards, and word-level diffs.</div>
                     </div>
                 </div>
                 <div class="cr-view-mode-group" id="cr-view-mode-toggle">
@@ -3693,7 +3693,7 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
                 ${renderCrStepper(cr)}
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    ${!isMapGeometry ? `<button type="button" class="btn btn-secondary btn-sm" id="cr-toggle-locator-btn" aria-expanded="false">${SVG_ICONS.map} <span>Aerial Campus Locator</span></button>` : ''}
+                    ${!isMapGeometry ? `<button type="button" class="btn btn-secondary btn-sm" id="cr-toggle-locator-btn" aria-expanded="false">${SVG_ICONS.map} <span>Aerial Compound Locator</span></button>` : ''}
                     <a href="/?station=${encodeURIComponent(cr.station_id || PortalState.currentStation)}" target="_blank" class="btn btn-secondary btn-sm">Open Live 3D Map ↗</a>
                     ${!isMapGeometry ? `<button type="button" class="btn btn-secondary btn-sm" id="cr-toggle-all-fields-btn">Show All Fields (${diffRows.length})</button>` : ''}
                 </div>
@@ -3774,7 +3774,7 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
         const willShow = panel.hidden;
         panel.hidden = !willShow;
         e.currentTarget.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-        e.currentTarget.innerHTML = `${SVG_ICONS.map} <span>${willShow ? 'Hide Aerial Locator' : 'Aerial Campus Locator'}</span>`;
+        e.currentTarget.innerHTML = `${SVG_ICONS.map} <span>${willShow ? 'Hide Aerial Locator' : 'Aerial Compound Locator'}</span>`;
         if (willShow && !crLocatorBound) {
             crLocatorBound = true;
             bindSpatialSvgPanZoom('cr-modal-spatial');
@@ -4138,11 +4138,11 @@ window.openReadOnlyBuildingModal = (buildingCode) => {
     roSlideIndex = 0;
 
     openGovModal({
-        title: `Map Card, Campus Footprint & Photo Gallery — ${b.name}`,
+        title: `Map Card, Compound Footprint & Photo Gallery — ${b.name}`,
         maxWidth: '780px',
         bodyHtml: `
             <div style="display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="ro-bldg-toggle-locator-btn" aria-expanded="false">${SVG_ICONS.map} <span>Aerial Campus Locator</span></button>
+                <button type="button" class="btn btn-secondary btn-sm" id="ro-bldg-toggle-locator-btn" aria-expanded="false">${SVG_ICONS.map} <span>Aerial Compound Locator</span></button>
                 <a href="/?station=${encodeURIComponent(PortalState.currentStation)}" target="_blank" class="btn btn-secondary btn-sm">Open Live 3D Map ↗</a>
             </div>
             <div id="ro-bldg-locator-panel" hidden style="margin-bottom:12px;">
@@ -4207,7 +4207,7 @@ window.openReadOnlyBuildingModal = (buildingCode) => {
         const willShow = panel.hidden;
         panel.hidden = !willShow;
         e.currentTarget.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-        e.currentTarget.innerHTML = `${SVG_ICONS.map} <span>${willShow ? 'Hide Aerial Locator' : 'Aerial Campus Locator'}</span>`;
+        e.currentTarget.innerHTML = `${SVG_ICONS.map} <span>${willShow ? 'Hide Aerial Locator' : 'Aerial Compound Locator'}</span>`;
         if (willShow && !roBldgLocatorBound) {
             roBldgLocatorBound = true;
             bindSpatialSvgPanZoom('ro-bldg-modal-map');
@@ -4257,11 +4257,11 @@ window.openReadOnlyPlotModal = (plotId) => {
     });
 
     openGovModal({
-        title: `Agricultural Plot Card & Campus Polygon — ${p.zone_name}`,
+        title: `Agricultural Plot Card & Compound Polygon — ${p.zone_name}`,
         maxWidth: '760px',
         bodyHtml: `
             <div style="display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="ro-plot-toggle-locator-btn" aria-expanded="false">${SVG_ICONS.map} <span>Aerial Campus Locator</span></button>
+                <button type="button" class="btn btn-secondary btn-sm" id="ro-plot-toggle-locator-btn" aria-expanded="false">${SVG_ICONS.map} <span>Aerial Compound Locator</span></button>
                 <a href="/?station=${encodeURIComponent(PortalState.currentStation)}" target="_blank" class="btn btn-secondary btn-sm">Open Live 3D Map ↗</a>
             </div>
             <div id="ro-plot-locator-panel" hidden style="margin-bottom:12px;">
@@ -4287,7 +4287,7 @@ window.openReadOnlyPlotModal = (plotId) => {
 
                     <div class="blp-wf-card visual">
                         <div style="font-size:10.5px; font-weight:700; color:#7dd3fc; letter-spacing:0.06em; margin-bottom:4px;">PLOT OVERVIEW</div>
-                        <div style="font-size:12.5px; color:#e2e8f0; line-height:1.45;">${escapeHtml(p.description || 'Verified research plot on the station campus map.')}</div>
+                        <div style="font-size:12.5px; color:#e2e8f0; line-height:1.45;">${escapeHtml(p.description || 'Verified research plot on the station compound map.')}</div>
                     </div>
 
                     ${subPlots.length > 0 ? `
@@ -4320,7 +4320,7 @@ window.openReadOnlyPlotModal = (plotId) => {
         const willShow = panel.hidden;
         panel.hidden = !willShow;
         e.currentTarget.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-        e.currentTarget.innerHTML = `${SVG_ICONS.map} <span>${willShow ? 'Hide Aerial Locator' : 'Aerial Campus Locator'}</span>`;
+        e.currentTarget.innerHTML = `${SVG_ICONS.map} <span>${willShow ? 'Hide Aerial Locator' : 'Aerial Compound Locator'}</span>`;
         if (willShow && !roPlotLocatorBound) {
             roPlotLocatorBound = true;
             bindSpatialSvgPanZoom('ro-plot-modal-map');
@@ -4329,7 +4329,7 @@ window.openReadOnlyPlotModal = (plotId) => {
 };
 
 // =========================================================================
-// INTERACTIVE 2D CAMPUS BLUEPRINT & PENDING REVIEW RADAR (OVERVIEW DASHBOARD)
+// INTERACTIVE 2D COMPOUND BLUEPRINT & PENDING REVIEW RADAR (OVERVIEW DASHBOARD)
 // =========================================================================
 function renderOverviewInteractiveBlueprintHtml(data) {
     const buildings = data.buildings || [];
@@ -4525,7 +4525,7 @@ export async function renderReviewDirectoryTab(container, viewMode = 'review-ove
             if (roOverviewMapMode === '3d') {
                 return `
                     <div class="rv-spatial-canvas-wrap" style="height:475px;">
-                        <iframe src="/?station=${encodeURIComponent(PortalState.currentStation)}" title="Live 3D Campus Map Preview" style="width:100%; height:100%; border:0; display:block;"></iframe>
+                        <iframe src="/?station=${encodeURIComponent(PortalState.currentStation)}" title="Live 3D Compound Map Preview" style="width:100%; height:100%; border:0; display:block;"></iframe>
                     </div>
                 `;
             }
@@ -4566,8 +4566,8 @@ export async function renderReviewDirectoryTab(container, viewMode = 'review-ove
                     <div class="panel-title-group">
                         <div class="panel-title-icon">${SVG_ICONS.pin}</div>
                         <div>
-                            <h3>Interactive Campus Blueprint & "You Are Here" Kiosk Pin Inspector</h3>
-                            <div class="help-tip">Click any building or agricultural plot directly on the map below to open its visual photo card, or switch to the embedded Live 3D Campus Map preview.</div>
+                            <h3>Interactive Compound Blueprint & "You Are Here" Kiosk Pin Inspector</h3>
+                            <div class="help-tip">Click any building or agricultural plot directly on the map below to open its visual photo card, or switch to the embedded Live 3D Compound Map preview.</div>
                         </div>
                     </div>
                     <div class="cr-view-mode-group" id="ro-overview-map-mode">
@@ -4666,7 +4666,7 @@ export async function renderReviewDirectoryTab(container, viewMode = 'review-ove
                                 <div class="ro-card-title">${escapeHtml(b.name)}</div>
                                 <div class="ro-card-sub">${escapeHtml(catLabel)}</div>
                             </div>
-                            <div class="ro-card-desc">${escapeHtml(b.description || b.visual_landmark || 'Click below to view the campus footprint locator, map card, and photo gallery.')}</div>
+                            <div class="ro-card-desc">${escapeHtml(b.description || b.visual_landmark || 'Click below to view the compound footprint locator, map card, and photo gallery.')}</div>
                             <div class="ro-card-meta-row">
                                 ${ofcCnt > 0 ? `<span class="ro-floor-pill">${ofcCnt} ${ofcCnt === 1 ? 'Office' : 'Offices'}</span>` : ''}
                                 ${b.model_glb_url ? `<span class="status-pill status-pill-live" style="font-size:10px;">3D Model</span>` : ''}
@@ -4690,7 +4690,7 @@ export async function renderReviewDirectoryTab(container, viewMode = 'review-ove
                         <div class="panel-title-icon">${SVG_ICONS.building}</div>
                         <div>
                             <h3>Buildings, Footprints & Photo Gallery — DA-${PortalState.currentStation.toUpperCase()} (${buildings.length})</h3>
-                            <div class="help-tip">Read-only visual directory with corner footprint silhouettes. Click any building card to inspect its interactive campus locator map, multi-photo WebP slideshow, landmark guidance, services, and internal offices.</div>
+                            <div class="help-tip">Read-only visual directory with corner footprint silhouettes. Click any building card to inspect its interactive compound locator map, multi-photo WebP slideshow, landmark guidance, services, and internal offices.</div>
                         </div>
                     </div>
                     <span class="status-pill status-pill-blue">${c.images || 0} WebP Photos</span>

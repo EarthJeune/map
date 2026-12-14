@@ -1361,7 +1361,7 @@ window.openBuildingModal = async (bldgId) => {
         <div class="bldg-editor-section">
             <div class="bldg-section-heading">
                 <span>1. Map Drawer Header & Directory Identity</span>
-                <span class="help-tip" style="margin-top:0;">Shown at the top of the campus map card & sidebar search</span>
+                <span class="help-tip" style="margin-top:0;">Shown at the top of the compound map card & sidebar search</span>
             </div>
             <div class="form-grid-3">
                 <div class="form-group">
@@ -1497,7 +1497,7 @@ window.openBuildingModal = async (bldgId) => {
                     </strong>
                     <div class="help-tip" style="margin-top:3px; color:#cbd5e1;">
                         ${hasGeo
-                            ? 'This building has a verified outline on the campus map and can be published safely.'
+                            ? 'This building has a verified outline on the compound map and can be published safely.'
                             : 'Draw this building outline on the map before publishing it live.'}
                     </div>
                 </div>
@@ -1884,7 +1884,7 @@ window.submitBuildingModal = async (submitForReview = false, saveAsDraft = false
             ? `Save "${nameVal}" as an unmapped draft (hidden from public map until geometry is drawn)?`
             : (submitForReview
                 ? `Submit your changes to "${nameVal}" for Station Reviewer approval?`
-                : `Are you sure you want to save and publish "${nameVal}" directly to the live campus map?`),
+                : `Are you sure you want to save and publish "${nameVal}" directly to the live compound map?`),
         confirmLabel: saveAsDraft ? 'Yes, Save Draft' : (submitForReview ? 'Yes, Submit' : 'Yes, Save & Publish'),
         cancelLabel: 'Cancel'
     });

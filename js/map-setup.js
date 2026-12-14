@@ -13,6 +13,7 @@ import {
 } from './data/config.js';
 
 import { STATIONS, getActiveStationDefaultView, getStationIntroViews } from './data/stations.js';
+import { getAdaptiveDroneMaxZoom } from './performance.js';
 import { lucideIcon } from './data/icons.js';
 import { isMobileVoiceDevice, isVoiceMuted, toggleVoiceMute } from './voice-nav.js';
 
@@ -255,7 +256,7 @@ export function setupLayers() {
             ],
             'tileSize': 256,
             'minzoom': 14,
-            'maxzoom': 21,
+            'maxzoom': getAdaptiveDroneMaxZoom(),
             'bounds': [121.165052, 13.956537, 121.173221, 13.963068]
         });
     }
@@ -912,11 +913,11 @@ export function setupStation3DModels(map, stationId = 'lares', isStandardMode = 
     const hasStdImports = Boolean(isStandardMode && Array.isArray(styleObj.imports) && styleObj.imports.length > 0);
 
     try {
-        // 1. Get building IDs strictly belonging to this station
+        // 1. Get building IDs strictly belonging to this station that have a renderable GLB
         const stationBuildingIds = Object.keys(CUSTOM_3D_BUILDINGS).filter(id => {
             const b = CUSTOM_3D_BUILDINGS[id];
             const bStation = b.stationId || 'lares';
-            return bStation === targetStation;
+            return bStation === targetStation && Boolean(b.modelId && b.modelUrl);
         });
 
         if (stationBuildingIds.length === 0) return;
@@ -1210,7 +1211,10 @@ export function applyFacilityStatusFilters() {
             const isStd = (state.currentMapStyleMode === 'mapbox');
             const activeStationCode = stationId || 'lares';
             [activeStationCode].forEach(stCode => {
-                const stationIds = Object.keys(CUSTOM_3D_BUILDINGS).filter(id => (CUSTOM_3D_BUILDINGS[id].stationId || 'lares') === stCode);
+                const stationIds = Object.keys(CUSTOM_3D_BUILDINGS).filter(id => {
+                    const b = CUSTOM_3D_BUILDINGS[id];
+                    return (b.stationId || 'lares') === stCode && Boolean(b.modelId && b.modelUrl);
+                });
                 if (stationIds.length === 0) return;
 
                 // Ensure newly DB-assigned GLB models are registered & mounted dynamically for the active station only

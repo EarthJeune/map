@@ -143,7 +143,7 @@ function featureLabel(editorType, f, key) {
     }
     if (editorType === 'roads') {
         if (p.type === 'entrance') return `Entrance: ${p.buildingName || p.buildingId || key}`;
-        return p.name || p.id || 'Campus Walkway';
+        return p.name || p.id || 'Compound Walkway';
     }
     if (editorType === 'trees') {
         const sp = p.species || p.type || 'Tree';

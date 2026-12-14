@@ -380,6 +380,59 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
         }
     }
 
+    const SESSION_COOKIE_NAME = 'iguide_session';
+    const GUEST_HIDDEN_CATEGORIES = new Set(['trial_sites', 'orchard', 'agricultural_plot', 'agricultural_plots']);
+
+    function parseCookies(req) {
+        const out = {};
+        const raw = req && req.headers ? String(req.headers.cookie || '') : '';
+        if (!raw) return out;
+        raw.split(';').forEach(part => {
+            const idx = part.indexOf('=');
+            if (idx <= 0) return;
+            const k = part.slice(0, idx).trim();
+            const v = part.slice(idx + 1).trim();
+            if (k) {
+                try { out[k] = decodeURIComponent(v); } catch (_) { out[k] = v; }
+            }
+        });
+        return out;
+    }
+
+    function isHttpsRequest(req) {
+        if (!req) return false;
+        const xfProto = String((req.headers && req.headers['x-forwarded-proto']) || '').toLowerCase();
+        return Boolean(req.secure || xfProto.includes('https'));
+    }
+
+    function setSessionCookie(res, req, token, ttlMs = SESSION_TTL_MS) {
+        if (!res || !token) return;
+        const maxAgeSec = Math.max(60, Math.floor(Number(ttlMs || SESSION_TTL_MS) / 1000));
+        const parts = [
+            `${SESSION_COOKIE_NAME}=${encodeURIComponent(String(token))}`,
+            'Path=/',
+            'HttpOnly',
+            'SameSite=Lax',
+            `Max-Age=${maxAgeSec}`
+        ];
+        if (isHttpsRequest(req)) parts.push('Secure');
+        res.append('Set-Cookie', parts.join('; '));
+    }
+
+    function clearSessionCookie(res, req) {
+        if (!res) return;
+        const parts = [
+            `${SESSION_COOKIE_NAME}=`,
+            'Path=/',
+            'HttpOnly',
+            'SameSite=Lax',
+            'Max-Age=0',
+            'Expires=Thu, 01 Jan 1970 00:00:00 GMT'
+        ];
+        if (isHttpsRequest(req)) parts.push('Secure');
+        res.append('Set-Cookie', parts.join('; '));
+    }
+
     function generateToken(bytes = 32) {
         return crypto.randomBytes(bytes).toString('hex');
     }
@@ -388,8 +441,17 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
         const authHeader = req.headers['authorization'] || '';
         const headerToken = req.headers['x-admin-token'] || (authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '');
         if (headerToken) return String(headerToken).trim();
+        const cookies = parseCookies(req);
+        if (cookies[SESSION_COOKIE_NAME]) return String(cookies[SESSION_COOKIE_NAME]).trim();
         if (req.body && typeof req.body === 'object' && req.body.token) return String(req.body.token).trim();
         return '';
+    }
+
+    async function resolveRequestSession(req) {
+        await initReady;
+        const token = extractTokenFromRequest(req);
+        if (!token) return null;
+        return verifySessionAsync(token);
     }
 
     async function verifySessionAsync(token) {
@@ -539,7 +601,7 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
             .replace(/^["']|["']$/g, '')
             .trim();
         if (stripped) return stripped;
-        return fallbackId ? `Request #${fallbackId}` : 'Campus Record';
+        return fallbackId ? `Request #${fallbackId}` : 'Facility Record';
     }
 
     // Unified Live System Sync: Bell Notification + Workflow Email for ALL Visual Editors
@@ -629,17 +691,56 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
     };
 
     // =========================================================================
-    // 1. PUBLIC DATABASE BOOTSTRAP API (`GET /api/bootstrap`)
+    // 1. PUBLIC / SESSION-AWARE DATABASE BOOTSTRAP API (`GET /api/bootstrap`)
     // =========================================================================
     router.get('/bootstrap', async (req, res) => {
         await initReady;
         const stationId = (req.query.station || 'lares').toLowerCase();
         const acceptsGzip = String(req.headers['accept-encoding'] || '').toLowerCase().includes('gzip');
-        const sendCachedBootstrap = (entry, cacheStatus) => {
+        const reqSess = await resolveRequestSession(req).catch(() => null);
+        const isFullAccess = Boolean(reqSess);
+
+        let viewerMeta = null;
+        if (isFullAccess && reqSess.userId) {
+            try {
+                const ctx = await rbac.loadUserRbacContext(reqSess.userId, reqSess.switchedRole || null);
+                viewerMeta = {
+                    role: ctx.effectiveRole || reqSess.role || 'staff',
+                    roleName: ctx.roleName || 'Staff',
+                    roleColor: ctx.colorHex || '#10b981',
+                    fullName: ctx.fullName || 'Staff'
+                };
+            } catch (_) {
+                viewerMeta = {
+                    role: reqSess.role || 'staff',
+                    roleName: 'Staff',
+                    roleColor: '#10b981',
+                    fullName: 'Staff'
+                };
+            }
+        }
+
+        const sendBootstrapResponse = (entry, cacheStatus) => {
             res.setHeader('X-Cache', cacheStatus);
-            res.setHeader('Cache-Control', 'public, max-age=10, stale-while-revalidate=30');
+            res.setHeader('Cache-Control', 'private, no-store, max-age=0');
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
-            res.setHeader('Vary', 'Accept-Encoding');
+            res.setHeader('Vary', 'Cookie, Accept-Encoding');
+            if (isFullAccess) {
+                const fullPayload = {
+                    ...entry.payload,
+                    accessMode: 'full',
+                    viewer: viewerMeta
+                };
+                const rawBytes = Buffer.from(JSON.stringify(fullPayload), 'utf8');
+                if (acceptsGzip && rawBytes.length >= 1024) {
+                    const gz = zlib.gzipSync(rawBytes, { level: 6 });
+                    res.setHeader('Content-Encoding', 'gzip');
+                    res.setHeader('Content-Length', String(gz.length));
+                    return res.end(gz);
+                }
+                res.setHeader('Content-Length', String(rawBytes.length));
+                return res.end(rawBytes);
+            }
             if (acceptsGzip && entry.gzipBytes) {
                 res.setHeader('Content-Encoding', 'gzip');
                 res.setHeader('Content-Length', String(entry.gzipBytes.length));
@@ -649,13 +750,14 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
             return res.end(entry.jsonBytes);
         };
 
+        const cacheKey = `${stationId}:${isFullAccess ? 'full' : 'guest'}`;
         const now = Date.now();
-        const cached = bootstrapCache.get(stationId);
+        const cached = bootstrapCache.get(cacheKey);
         if (cached && now < cached.expiresAtMs) {
-            return sendCachedBootstrap(cached, 'HIT');
+            return sendBootstrapResponse(cached, 'HIT');
         }
         try {
-            let inflight = bootstrapInFlight.get(stationId);
+            let inflight = bootstrapInFlight.get(cacheKey);
             if (!inflight) {
                 inflight = (async () => {
                     const allStations = await query(`
@@ -681,7 +783,7 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
                         query(`SELECT * FROM building_images WHERE station_id = ? ORDER BY is_primary DESC, display_order ASC, id ASC`, [stationId]),
                         query(`SELECT * FROM building_offices WHERE station_id = ? ORDER BY display_order ASC, id ASC`, [stationId]),
                         query(`SELECT * FROM building_entrances WHERE station_id = ?`, [stationId]),
-                        query(`
+                        isFullAccess ? query(`
                             SELECT * FROM agricultural_plots
                             WHERE station_id = ?
                               AND (
@@ -689,8 +791,8 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
                                 OR (center_lng IS NOT NULL AND center_lat IS NOT NULL AND center_lng != 0 AND center_lat != 0)
                               )
                             ORDER BY id ASC
-                        `, [stationId]),
-                        query(`SELECT * FROM plot_subplots WHERE station_id = ? ORDER BY display_order ASC, id ASC`, [stationId])
+                        `, [stationId]) : Promise.resolve([]),
+                        isFullAccess ? query(`SELECT * FROM plot_subplots WHERE station_id = ? ORDER BY display_order ASC, id ASC`, [stationId]) : Promise.resolve([])
                     ]);
 
                     const imgByBldg = {};
@@ -714,35 +816,44 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
                         spByPlot[sp.parent_plot_code].push(sp);
                     }
 
+                    const visibleBuildings = isFullAccess
+                        ? buildings
+                        : buildings.filter(b => {
+                            const cat = String(b.category || b.filter_type || '').trim().toLowerCase();
+                            return !GUEST_HIDDEN_CATEGORIES.has(cat);
+                        });
+
                     const payload = {
+                        accessMode: isFullAccess ? 'full' : 'guest',
+                        viewer: null,
                         station,
                         allStations,
-                        buildings: buildings.map(b => ({
+                        buildings: visibleBuildings.map(b => ({
                             ...b,
                             facility_status: b.facility_status || 'Existing',
                             images: imgByBldg[b.building_code] || [],
                             offices: ofcByBldg[b.building_code] || [],
                             entrances: entByBldg[b.building_code] || []
                         })),
-                        plots: plots.map(p => ({
+                        plots: isFullAccess ? plots.map(p => ({
                             ...p,
                             facility_status: p.facility_status || 'Existing',
                             subPlots: spByPlot[p.plot_code] || []
-                        }))
+                        })) : []
                     };
                     const jsonBytes = Buffer.from(JSON.stringify(payload), 'utf8');
                     const gzipBytes = zlib.gzipSync(jsonBytes, { level: 6 });
                     const cacheEntry = { payload, jsonBytes, gzipBytes, expiresAtMs: Date.now() + 15000 };
-                    bootstrapCache.set(stationId, cacheEntry);
+                    bootstrapCache.set(cacheKey, cacheEntry);
                     return cacheEntry;
                 })().finally(() => {
-                    bootstrapInFlight.delete(stationId);
+                    bootstrapInFlight.delete(cacheKey);
                 });
-                bootstrapInFlight.set(stationId, inflight);
+                bootstrapInFlight.set(cacheKey, inflight);
             }
 
             const cacheEntry = await inflight;
-            return sendCachedBootstrap(cacheEntry, 'MISS');
+            return sendBootstrapResponse(cacheEntry, 'MISS');
         } catch (err) {
             if (err && (err.code === 'POOL_ENQUEUELIMIT' || String(err.message || '').includes('Queue limit reached'))) {
                 res.setHeader('Retry-After', '2');
@@ -1163,6 +1274,8 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
                 if (user.ui_preferences_json) parsedUiPrefs = JSON.parse(user.ui_preferences_json) || {};
             } catch (_) {}
 
+            setSessionCookie(res, req, token, SESSION_TTL_MS);
+
             res.json({
                 success: true,
                 token,
@@ -1219,11 +1332,20 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
                 logAudit('USER_LOGOUT', 'admin_sessions', sess.email || 'user', 'User signed out cleanly', sess.email || 'user');
             }
         }
+        clearSessionCookie(res, req);
         res.json({ success: true });
     });
 
     router.get('/admin/verify', authenticateSession, async (req, res) => {
         try {
+            // Auto-sync HttpOnly cookie for already-authenticated Portal sessions so opening `/` grants Full View seamlessly
+            if (req.adminToken) {
+                const cookies = parseCookies(req);
+                if (cookies[SESSION_COOKIE_NAME] !== req.adminToken) {
+                    const remainingMs = Math.max(60000, (req.adminUser?.expiresAtMs || (Date.now() + SESSION_TTL_MS)) - Date.now());
+                    setSessionCookie(res, req, req.adminToken, remainingMs);
+                }
+            }
             const ctx = await rbac.loadUserRbacContext(req.adminUser.userId, req.adminUser.switchedRole || null);
             const [uRow] = await query(`SELECT email, full_name, first_name, middle_name, last_name, job_title, office_name, responsibilities, ui_preferences_json FROM admin_users WHERE id = ? LIMIT 1`, [req.adminUser.userId]);
             let parsedUiPrefs = {};
@@ -4153,5 +4275,7 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
         }
     });
 
+    router.resolveRequestSession = resolveRequestSession;
+    router.clearSessionCookie = clearSessionCookie;
     return router;
 };

@@ -1122,8 +1122,16 @@ app.post('/api/rares/roads', ...requireDiskGeometryWrite('rares'), async (req, r
     }
 });
 
-app.get('/api/rares/plots', (req, res) => {
+app.get('/api/rares/plots', async (req, res) => {
     try {
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        res.setHeader('Vary', 'Cookie');
+        const sess = typeof adminApiRouter.resolveRequestSession === 'function'
+            ? await adminApiRouter.resolveRequestSession(req).catch(() => null)
+            : null;
+        if (!sess) {
+            return res.json({ type: 'FeatureCollection', station: 'rares', name: 'DA-RARES Agricultural Plots', features: [] });
+        }
         const filePath = path.join(__dirname, 'rares_plots.json');
         if (fs.existsSync(filePath)) {
             const data = fs.readFileSync(filePath, 'utf8');
@@ -1166,8 +1174,16 @@ for (const stPlot of [
     { id: 'lares', file: 'lares_plots.json', title: 'DA-LARES Agricultural Plots' },
     { id: 'qares', file: 'qares_plots.json', title: 'DA-QARES Agricultural Plots' }
 ]) {
-    app.get(`/api/${stPlot.id}/plots`, (req, res) => {
+    app.get(`/api/${stPlot.id}/plots`, async (req, res) => {
         try {
+            res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+            res.setHeader('Vary', 'Cookie');
+            const sess = typeof adminApiRouter.resolveRequestSession === 'function'
+                ? await adminApiRouter.resolveRequestSession(req).catch(() => null)
+                : null;
+            if (!sess) {
+                return res.json({ type: 'FeatureCollection', station: stPlot.id, name: stPlot.title, features: [] });
+            }
             const filePath = path.join(__dirname, stPlot.file);
             if (fs.existsSync(filePath)) {
                 res.json(JSON.parse(fs.readFileSync(filePath, 'utf8')));
@@ -1799,14 +1815,117 @@ app.use((req, res, next) => {
     next();
 });
 
+// Server-side Guest Access Guard for static agricultural plot assets (prevents direct URL/DevTools scraping!)
+app.use(async (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const p = String(req.path || '').toLowerCase();
+    const isPlotJson = /^\/(lares|qares|rares|cares)_plots\.json$/.test(p);
+    const isPlotsModule = p === '/js/data/plots.js';
+    if (!isPlotJson && !isPlotsModule) return next();
+
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    res.setHeader('Vary', 'Cookie');
+    const sess = typeof adminApiRouter.resolveRequestSession === 'function'
+        ? await adminApiRouter.resolveRequestSession(req).catch(() => null)
+        : null;
+    if (sess) return next();
+
+    if (isPlotJson) {
+        const st = p.slice(1, p.indexOf('_plots.json'));
+        return res.json({ type: 'FeatureCollection', station: st, features: [] });
+    }
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    return res.send(
+        'export const FIELD_COMMODITY_ZONES = [];\n' +
+        'export const ZONE_POLYGONS = [];\n' +
+        'export const ALL_PLOT_POLYGONS = [];\n' +
+        'export const INTERNAL_CUT_LINES = [];\n' +
+        'export function getPlotsGeoJSON() { return { type: "FeatureCollection", features: [] }; }\n' +
+        'export function getSubPlotsGeoJSON() { return { type: "FeatureCollection", features: [] }; }\n'
+    );
+});
+
+// High-Performance Compressed Static Asset Middleware (Brotli / Gzip for .glb, .js, .css, .svg, .json)
+// Shrinks 3D GLB buildings by ~75-84% (e.g. DA-LARES 8.4MB -> 1.4MB) for fast mobile loading on slow data!
+const STATIC_COMPRESS_CACHE = new Map();
+const STATIC_COMPRESS_MAX = 260;
+const COMPRESSIBLE_MIME = {
+    '.glb': 'model/gltf-binary',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.json': 'application/json; charset=utf-8'
+};
+app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const acceptEnc = String(req.headers['accept-encoding'] || '').toLowerCase();
+    const useBr = acceptEnc.includes('br');
+    const useGz = !useBr && acceptEnc.includes('gzip');
+    if (!useBr && !useGz) return next();
+
+    let relPath = '';
+    try { relPath = decodeURIComponent(req.path || ''); } catch (_) { return next(); }
+    const ext = path.extname(relPath).toLowerCase();
+    const mime = COMPRESSIBLE_MIME[ext];
+    if (!mime) return next();
+
+    // Prevent path traversal & skip dotfiles
+    const resolved = path.resolve(__dirname, '.' + relPath);
+    if (!resolved.startsWith(path.resolve(__dirname) + path.sep) || relPath.includes('/.')) return next();
+
+    let stat;
+    try { stat = fs.statSync(resolved); } catch (_) { return next(); }
+    if (!stat.isFile() || stat.size < 1024 || stat.size > 15 * 1024 * 1024) return next();
+
+    const enc = useBr ? 'br' : 'gzip';
+    const cacheKey = `${resolved}|${stat.mtimeMs}|${enc}`;
+    let buf = STATIC_COMPRESS_CACHE.get(cacheKey);
+    if (!buf) {
+        try {
+            const raw = fs.readFileSync(resolved);
+            buf = useBr
+                ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
+                : zlib.gzipSync(raw, { level: 6 });
+            if (STATIC_COMPRESS_CACHE.size >= STATIC_COMPRESS_MAX) {
+                const oldestKey = STATIC_COMPRESS_CACHE.keys().next().value;
+                if (oldestKey) STATIC_COMPRESS_CACHE.delete(oldestKey);
+            }
+            STATIC_COMPRESS_CACHE.set(cacheKey, buf);
+        } catch (_) {
+            return next();
+        }
+    }
+
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}-${enc}"`;
+    res.setHeader('ETag', etag);
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Content-Encoding', enc);
+    res.setHeader('Vary', 'Accept-Encoding');
+    if (ext === '.glb') {
+        res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    } else if (ext === '.svg') {
+        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    } else {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate, max-age=0');
+    }
+    if (req.headers['if-none-match'] === etag) {
+        return res.status(304).end();
+    }
+    res.setHeader('Content-Length', String(buf.length));
+    if (req.method === 'HEAD') return res.status(200).end();
+    return res.end(buf);
+});
+
 // Serve static files with Smart Tiered HTTP Caching:
-// - 3D GLB models, WebP photos, and fonts are cached with ETag + 24h max-age for zero-lag reloads
+// - 3D GLB models (7d immutable), WebP photos, and fonts (24h) for zero-lag mobile & kiosk reloads
 // - HTML, JS, CSS, and JSON validate via ETag on each load so code/data updates take effect immediately
 app.use(express.static(__dirname, {
     dotfiles: 'deny',
     etag: true,
     setHeaders: (res, filePath) => {
-        if (/\.(webp|png|jpg|jpeg|svg|woff2|ico)$/i.test(filePath)) {
+        if (/\.glb$/i.test(filePath)) {
+            res.set('Cache-Control', 'public, max-age=604800, immutable');
+        } else if (/\.(webp|png|jpg|jpeg|svg|woff2|ico)$/i.test(filePath)) {
             res.set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
         } else {
             res.set('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');

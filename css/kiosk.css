@@ -453,6 +453,124 @@
     flex-shrink: 0;
 }
 
+/* Signed-In Staff Role Strip (placed directly above Search & Filter, matching iGUIDE emerald glassmorphic palette) */
+
+.staff-role-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 10px;
+    padding: 7px 11px;
+    background: rgba(16, 35, 30, 0.72);
+    border: 1px solid rgba(52, 211, 153, 0.24);
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.2;
+    color: #d1fae5;
+}
+
+.staff-role-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.staff-role-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+    flex-shrink: 0;
+}
+
+.staff-role-label {
+    font-weight: 700;
+    color: #ecfdf5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.staff-role-sep {
+    color: rgba(167, 243, 208, 0.45);
+    flex-shrink: 0;
+}
+
+.staff-role-mode {
+    font-size: 11px;
+    font-weight: 600;
+    color: #6ee7b7;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.staff-role-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.staff-role-link,
+.staff-role-signout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 9px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.staff-role-link {
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+    color: #a7f3d0;
+}
+
+.staff-role-link:hover {
+    background: rgba(16, 185, 129, 0.26);
+    border-color: rgba(52, 211, 153, 0.6);
+    color: #ffffff;
+}
+
+.staff-role-signout {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #cbd5e1;
+    font-family: inherit;
+}
+
+.staff-role-signout:hover {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #fecaca;
+}
+
+.phone-staff-role-strip {
+    margin-bottom: 8px;
+    padding: 6px 10px;
+}
+
+/* Guest Access Restriction Guard (zero flash of restricted controls before/after hydration) */
+body.guest-restricted-mode #msp-row-plots,
+body.guest-restricted-mode .fdm-item[data-type="trial_sites"],
+body.guest-restricted-mode .fdm-item[data-type="orchard"],
+body.guest-restricted-mode .plot-map-marker,
+body.guest-restricted-mode #staff-role-strip,
+body.guest-restricted-mode #phone-staff-role-strip {
+    display: none !important;
+}
+
 /* Search Row & Filter Dropdown Layout */
 
 .search-row {

@@ -128,7 +128,7 @@ export async function renderPinTab(container) {
                     </div>
                     <div id="admin-pin-map"></div>
                     <div class="help-tip" style="margin-top:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                        <span>Blue outlines = Campus Buildings • Dashed lines = Walkways & Roads</span>
+                        <span>Blue outlines = Compound Buildings • Dashed lines = Walkways & Roads</span>
                         <span id="pin-overlay-status" class="mono-code">Loading overlays...</span>
                     </div>
                 </div>
@@ -160,7 +160,7 @@ export async function renderPinTab(container) {
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
                             <div>
                                 <div style="font-size:13px; font-weight:700;">Live Kiosk Preview</div>
-                                <div class="help-tip" style="margin-top:2px;">How the pulsing "You Are Here" marker will look on the campus kiosk map.</div>
+                                <div class="help-tip" style="margin-top:2px;">How the pulsing "You Are Here" marker will look on the compound kiosk map.</div>
                             </div>
                             <span class="status-pill status-pill-live" style="font-size:10.5px;"><span class="status-dot-live"></span><span>Live Sync</span></span>
                         </div>
@@ -256,7 +256,7 @@ export async function renderPinTab(container) {
                         <label>Welcome Modal Highlight Badges (Max 3)</label>
                         <div id="welcome-chips-box" class="tag-chips-container"></div>
                         <div class="pin-welcome-add-row" style="display:flex; gap:8px; margin-top:6px;">
-                            <input type="text" id="new-welcome-tag-input" class="form-control" placeholder="e.g. 3D Campus Buildings" style="height:36px;">
+                            <input type="text" id="new-welcome-tag-input" class="form-control" placeholder="e.g. 3D Compound Buildings" style="height:36px;">
                             <button type="button" id="add-welcome-tag-btn" class="btn btn-blue btn-sm">+ Add Tag</button>
                         </div>
                     </div>
@@ -369,7 +369,7 @@ export async function renderPinTab(container) {
         const btn = document.getElementById('st-toggle-status-btn');
         const nextStatus = hidden.value === 'live' ? 'under_development' : 'live';
         const warningMsg = nextStatus === 'live'
-            ? `Public kiosk & web visitors will see the live campus map for ${st.name} instead of the Under Development banner once saved.`
+            ? `Public kiosk & web visitors will see the live compound map for ${st.name} instead of the Under Development banner once saved.`
             : `Visitors will see the Under Development notice modal upon selecting ${st.name}.`;
         const ok = await showPortalConfirm({
             title: nextStatus === 'live' ? `Switch ${st.name} to Live?` : `Switch ${st.name} to Under Development?`,

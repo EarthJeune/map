@@ -427,7 +427,7 @@ export function requestDeviceOrientationPermission(callback) {
 // Note: Compass permission is triggered only on explicit user request (e.g. starting live navigation),
 // preventing double permission dialogs upon tapping Continue on the welcome modal.
 
-// Map-Matching: Smoothly snap noisy phone GPS fixes onto the active route or campus road network
+// Map-Matching: Smoothly snap noisy phone GPS fixes onto the active route or compound road network
 // so walkers on the road don't appear floating on adjacent grass/buildings due to 4-10m GPS drift.
 function snapCoordToRoadOrRoute(rawCoord, accuracy = 10) {
     if (!rawCoord || rawCoord.length < 2 || typeof turf === 'undefined') {
@@ -453,7 +453,7 @@ function snapCoordToRoadOrRoute(rawCoord, accuracy = 10) {
             }
         }
 
-        // Priority 2: Nearest campus road LineString in ROAD_NETWORK
+        // Priority 2: Nearest compound road LineString in ROAD_NETWORK
         const roadNet = (typeof window !== 'undefined' && window.ROAD_NETWORK && Array.isArray(window.ROAD_NETWORK.features))
             ? window.ROAD_NETWORK
             : null;
@@ -539,7 +539,7 @@ export function requestUserInitialLocation() {
             const distLabel = perimStatus.distanceOutsideMeters >= 1000
                 ? `${(perimStatus.distanceOutsideMeters / 1000).toFixed(1)} km`
                 : `${Math.round(perimStatus.distanceOutsideMeters)} m`;
-            showMobileToast(`📍 Outside campus boundary (${distLabel} away). Showing campus preview.`, 3500);
+            showMobileToast(`📍 Outside compound boundary (${distLabel} away). Showing compound preview.`, 3500);
         }
     };
 
@@ -626,7 +626,7 @@ export function startPhoneLiveGPS(buildingId) {
 
     state.activeFullRouteCoords = null;
 
-    // 2. Immediately fly camera straight to blue ping only if user is inside campus boundary!
+    // 2. Immediately fly camera straight to blue ping only if user is inside compound boundary!
     const pingCoord = state.lastKnownGPSCoords || (state.userGPSMarker ? [state.userGPSMarker.getLngLat().lng, state.userGPSMarker.getLngLat().lat] : null);
 
     if (pingCoord && evaluateCampusPerimeter(pingCoord).inside) {
@@ -1110,7 +1110,7 @@ export function handleGPSPositionUpdate(pos, targetBuildingId) {
                 ? `${(perimStatus.distanceOutsideMeters / 1000).toFixed(1)} km`
                 : `${Math.round(perimStatus.distanceOutsideMeters)} m`;
             const stationLabel = activeMeta.label;
-            showMobileToast(`📍 Outside ${stationLabel} (${distLabel} away). Showing campus route from Kiosk — live GPS activates when you enter.`, 4500);
+            showMobileToast(`📍 Outside ${stationLabel} (${distLabel} away). Showing compound route from Kiosk — live GPS activates when you enter.`, 4500);
             const kCoords = computeRouteFromKiosk(targetBuildingId);
             state.activeFullRouteCoords = kCoords;
             state.activeRouteCoords = kCoords;
@@ -1202,7 +1202,7 @@ export function handleGPSPositionUpdate(pos, targetBuildingId) {
 
     if (justEnteredCampus || !state.activeFullRouteCoords || !map.getSource('route-source') || (state.isMobileGPSActive && isRouteFromKiosk)) {
         showMobileToast(justEnteredCampus
-            ? '📍 Entered campus! Live GPS route started from your location.'
+            ? '📍 Entered compound! Live GPS route started from your location.'
             : '📍 Connected to phone GPS. Route started from your location.', 3000);
         computeAndDrawRouteFromGPS(userCoord, targetBuildingId);
         return;
@@ -1449,7 +1449,7 @@ export function showOffCampusPromptCard(userCoord, distOutsideMeters, buildingId
             <button class="pgpc-close-btn" onclick="dismissOffCampusPromptCard(true)" title="Close">${lucideIcon('x', 16)}</button>
         </div>
         <div class="pgpc-desc">
-            You are currently outside the <strong>${stationLabel}</strong> campus boundary. Our 3D Live GPS guides along internal campus roads &amp; walkways.
+            You are currently outside the <strong>${stationLabel}</strong> compound boundary. Our 3D Live GPS guides along internal compound roads &amp; walkways.
         </div>
         <div class="pgpc-tip">
             <strong>Need directions to the Main Gate first?</strong><br>
@@ -1460,7 +1460,7 @@ export function showOffCampusPromptCard(userCoord, distOutsideMeters, buildingId
                 ${lucideIcon('map', 15)} Open in Google Maps
             </a>
             <button class="pgpc-btn secondary" onclick="dismissOffCampusPromptCard(true)">
-                ${lucideIcon('eye', 15)} Preview Campus Route
+                ${lucideIcon('eye', 15)} Preview Compound Route
             </button>
         </div>
     `;
@@ -1476,7 +1476,7 @@ export function dismissOffCampusPromptCard(markDismissed = true) {
 
 export function startTapToPlaceLocation(buildingId) {
     dismissGPSPermissionCard();
-    showMobileToast('📍 Tap anywhere on the campus map to set your starting location!', 5000);
+    showMobileToast('📍 Tap anywhere on the compound map to set your starting location!', 5000);
 
     const onMapTap = (e) => {
         map.off('click', onMapTap);
@@ -1564,7 +1564,7 @@ function _recenterOnUserGPSImpl(opts = {}) {
                 } catch (e) { }
             }
             if (!opts.auto) {
-                showMobileToast('📍 Outside campus boundary — centered on campus route');
+                showMobileToast('📍 Outside compound boundary — centered on compound route');
             }
             return;
         }

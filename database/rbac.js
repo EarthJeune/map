@@ -44,7 +44,7 @@ const ROLE_DEFS = [
 ];
 
 const PERMISSION_DEFS = [
-    ['map:view_public', 'map', 'view_public', 'View public 3D campus map'],
+    ['map:view_public', 'map', 'view_public', 'View public 3D compound map'],
     ['dashboard:view', 'dashboard', 'view', 'View station telemetry and portal overview'],
     ['audit:view', 'audit', 'view', 'View system audit logs'],
     ['logins:view', 'logins', 'view', 'View user login audit logs'],

@@ -122,6 +122,13 @@ export function handleLayerToggle(type, isChecked) {
         if (chipNum) chipNum.classList.toggle('active', isChecked);
 
     } else if (type === 'plots') {
+        if (state.accessMode !== 'full') {
+            state.plotsVisible = false;
+            const cbPlots = document.getElementById('msp-toggle-plots');
+            if (cbPlots) cbPlots.checked = false;
+            syncLayerToggleCheckboxes();
+            return;
+        }
         state.plotsVisible = isChecked;
         try {
             localStorage.setItem('da_plots_visible', isChecked ? 'true' : 'false');

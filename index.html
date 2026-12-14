@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8">
-    <title>iGUIDE — Interactive Geospatial Unified Information Directory and Explorer | 3D Campus Map</title>
+    <title>iGUIDE — Interactive Geospatial Unified Information Directory and Explorer | 3D Compound Map</title>
     <meta name="description"
         content="iGUIDE — Interactive Geospatial Unified Information Directory and Explorer for Department of Agriculture CALABARZON research stations.">
     <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -207,7 +207,7 @@
     </style>
 </head>
 
-<body>
+<body class="guest-restricted-mode">
     <div id="loading-overlay">
         <img src="Main Icon/iGUIDE_Wordmark_Botanical_Animated.svg?v=291" alt="iGUIDE Logo" class="map-splash-logo" id="map-splash-logo">
         <div class="iguide-unfold-title" id="map-splash-unfold-title" aria-label="Interactive Geospatial Unified Information Directory and Explorer"></div>
@@ -253,7 +253,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-alert-triangle"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             <span>Under Development</span>
         </div>
-        <div class="sdwb-desc" id="sdwb-desc">Campus under development • 3D models and surveying in progress</div>
+        <div class="sdwb-desc" id="sdwb-desc">Compound under development • 3D models and surveying in progress</div>
         <div class="sdwb-actions">
             <button type="button" class="sdwb-btn details" onclick="showStationDevModal(state.currentStationId)" title="View development status">Details</button>
             <button type="button" class="sdwb-btn return" onclick="switchResearchStation('lares')" title="Return to DA-LARES active map">Return to LARES</button>
@@ -366,7 +366,7 @@
                             <span class="msp-toggle-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-tag" aria-hidden="true"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
                             <div>
                                 <span class="msp-toggle-label">Building Labels</span>
-                                <span class="msp-toggle-desc">Campus numbered pin markers</span>
+                                <span class="msp-toggle-desc">Compound numbered pin markers</span>
                             </div>
                         </div>
                         <label class="msp-switch">
@@ -393,7 +393,7 @@
                     </div>
 
                     <!-- Agricultural Plots -->
-                    <div class="msp-toggle-row">
+                    <div class="msp-toggle-row" id="msp-row-plots">
                         <div class="msp-toggle-info">
                             <span class="msp-toggle-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-wheat" aria-hidden="true"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></svg></span>
                             <div>
@@ -548,7 +548,7 @@
                 <div class="mlm-option-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-map" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg></div>
                 <div class="mlm-option-info">
                     <span class="mlm-option-name">Mapbox View</span>
-                    <span class="mlm-option-desc">3D Digital Campus Masterplan</span>
+                    <span class="mlm-option-desc">3D Digital Compound Masterplan</span>
                 </div>
                 <div class="mlm-option-radio"></div>
             </button>
@@ -659,6 +659,20 @@
         </div>
 
         <div class="search-container">
+            <!-- Signed-In Staff Role Strip (Visible ONLY to authenticated users; hidden for guests) -->
+            <div class="staff-role-strip" id="staff-role-strip" style="display: none;" aria-live="polite">
+                <div class="staff-role-left">
+                    <span class="staff-role-dot" id="staff-role-dot" aria-hidden="true"></span>
+                    <span class="staff-role-label" id="staff-role-label">Staff</span>
+                    <span class="staff-role-sep" aria-hidden="true">•</span>
+                    <span class="staff-role-mode">Full View</span>
+                </div>
+                <div class="staff-role-actions">
+                    <a href="/admin.html" class="staff-role-link" title="Return to Admin Portal">Portal</a>
+                    <button type="button" class="staff-role-signout" id="staff-role-signout-btn"
+                        onclick="signOutFromMap()" title="Sign out to Guest View">Sign Out</button>
+                </div>
+            </div>
             <div class="search-row">
                 <div class="search-box">
                     <span class="search-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
@@ -907,6 +921,20 @@
                 </span>
                 <span class="pts-switch-chip">Switch ▾</span>
             </button>
+            <!-- Signed-In Staff Role Strip for Mobile (Hidden for guests) -->
+            <div class="staff-role-strip phone-staff-role-strip" id="phone-staff-role-strip" style="display: none;" aria-live="polite">
+                <div class="staff-role-left">
+                    <span class="staff-role-dot" id="phone-staff-role-dot" aria-hidden="true"></span>
+                    <span class="staff-role-label" id="phone-staff-role-label">Staff</span>
+                    <span class="staff-role-sep" aria-hidden="true">•</span>
+                    <span class="staff-role-mode">Full View</span>
+                </div>
+                <div class="staff-role-actions">
+                    <a href="/admin.html" class="staff-role-link" title="Return to Admin Portal">Portal</a>
+                    <button type="button" class="staff-role-signout" onclick="signOutFromMap()"
+                        title="Sign out to Guest View">Sign Out</button>
+                </div>
+            </div>
             <!-- Search & Filter Row for Mobile -->
             <div class="phone-search-row">
                 <div class="phone-search-wrap">
@@ -1207,7 +1235,7 @@
 
                 <div class="dash-welcome-badge-row">
                     <span class="dash-welcome-agency-badge"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-landmark" aria-hidden="true"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg> Department of Agriculture</span>
-                    <span class="dash-welcome-status-pill">Region IV-A (CALABARZON) • 3D Campus Guide</span>
+                    <span class="dash-welcome-status-pill">Region IV-A (CALABARZON) • 3D Compound Guide</span>
                 </div>
 
                 <div class="dash-welcome-header-text">
@@ -1221,7 +1249,7 @@
                         <div class="dash-card-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-map" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg></div>
                         <div class="dash-card-content">
                             <div class="dash-card-title">What is iGUIDE?</div>
-                            <div class="dash-card-desc">The official interactive 3D campus directory and wayfinding system connecting Department of Agriculture CALABARZON research stations — DA-LARES, DA-QARES, DA-RARES, and DA-CARES.</div>
+                            <div class="dash-card-desc">The official interactive 3D compound directory and wayfinding system connecting Department of Agriculture CALABARZON research stations — DA-LARES, DA-QARES, DA-RARES, and DA-CARES.</div>
                         </div>
                     </div>
 
@@ -1229,7 +1257,7 @@
                         <div class="dash-card-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-compass" aria-hidden="true"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/></svg></div>
                         <div class="dash-card-content">
                             <div class="dash-card-title">What does our map do?</div>
-                            <div class="dash-card-desc">Explore authentic 3D campus architecture and aerial drone views, search buildings, research divisions, offices, laboratories, warehouses, greenhouses, screenhouses, automated weather stations, and agricultural plots, and get real-time turn-by-turn walking routes.
+                            <div class="dash-card-desc">Explore authentic 3D compound architecture and aerial drone views, search buildings, research divisions, offices, laboratories, warehouses, greenhouses, screenhouses, automated weather stations, and agricultural plots, and get real-time turn-by-turn walking routes.
                             </div>
                         </div>
                     </div>
@@ -1265,7 +1293,7 @@
 
                 <div class="dash-welcome-badge-row">
                     <span class="dash-welcome-agency-badge"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-landmark" aria-hidden="true"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg> Department of Agriculture</span>
-                    <span class="dash-welcome-status-pill">Region IV-A (CALABARZON) • 3D Campus Guide</span>
+                    <span class="dash-welcome-status-pill">Region IV-A (CALABARZON) • 3D Compound Guide</span>
                 </div>
 
                 <div class="dash-welcome-header-text">
@@ -1280,7 +1308,7 @@
                 <!-- Bottom Action & Helper Hint -->
                 <div class="dash-welcome-actions">
                     <button class="dash-btn-proceed" id="dash-proceed-btn" onclick="handleWelcomeProceed()">
-                        <span>Explore Campus</span>
+                        <span>Explore Compound</span>
                         <span class="dash-btn-arrow"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-arrow-right" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
                     </button>
                     <button type="button" class="dash-btn-back" onclick="goToWelcomeStep('intro')" title="Back to Welcome Guide">
@@ -1322,12 +1350,12 @@
             <div class="station-dev-icon-badge">
                 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide-construction"><rect x="2" y="6" width="20" height="8" rx="1"/><path d="M17 14v7"/><path d="M7 14v7"/><path d="M17 3v3"/><path d="M7 3v3"/><path d="M10 14 2.3 6.3"/><path d="m14 6 7.7 7.7"/><path d="m8 6 8 8"/></svg>
             </div>
-            <div class="station-dev-badge">CAMPUS UNDER DEVELOPMENT</div>
+            <div class="station-dev-badge">COMPOUND UNDER DEVELOPMENT</div>
             <h3 class="station-dev-title" id="station-dev-title">DA-QARES (Tiaong, Quezon)</h3>
             <div class="station-dev-sub" id="station-dev-sub">Quezon Agricultural Research & Experiment Station</div>
 
             <p class="station-dev-desc">
-                The interactive 3D digital campus map and wayfinding system for this research station is currently <strong>under development</strong>.
+                The interactive 3D digital compound map and wayfinding system for this research station is currently <strong>under development</strong>.
             </p>
 
             <div class="station-dev-checklist">

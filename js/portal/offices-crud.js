@@ -652,7 +652,7 @@ window.submitOfficeModal = async (submitForReview = false) => {
         title: submitForReview ? 'Submit Office Update for Review?' : 'Save Office Changes?',
         message: submitForReview
             ? `Submit office "${payload.office_name}" for Station Reviewer approval?`
-            : `Are you sure you want to save and publish office "${payload.office_name}" to the live campus map?`,
+            : `Are you sure you want to save and publish office "${payload.office_name}" to the live compound map?`,
         confirmLabel: submitForReview ? 'Yes, Submit' : 'Yes, Save Office',
         cancelLabel: 'Cancel'
     });

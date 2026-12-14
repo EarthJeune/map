@@ -4241,7 +4241,7 @@ export const LARES_DRAWINGS = {
 
         }
 
-,
+        ,
 
         {
 
@@ -5224,185 +5224,185 @@ for (const f of LARES_DRAWINGS.features) {
 
         : (id === 'tanco_hall_building')
 
-        ? 'Planning, Monitoring & Evaluation Division (PMED) | DA-RFO IVA'
+            ? 'Planning, Monitoring & Evaluation Division (PMED) | DA-RFO IVA'
 
-        : (id === 'canteen')
+            : (id === 'canteen')
 
-        ? 'Food & Refreshment Center'
+                ? 'Food & Refreshment Center'
 
-        : (id === 'raed_building')
+                : (id === 'raed_building')
 
-        ? 'Regional Agricultural Engineering Division'
+                    ? 'Regional Agricultural Engineering Division'
 
-        : (id === 'guard_house')
+                    : (id === 'guard_house')
 
-        ? 'Station Security Checkpoint | Primary Compound Ingress & Visitor Pass Logging | DA-RFO IVA'
+                        ? 'Station Security Checkpoint | Primary Compound Ingress & Visitor Pass Logging | DA-RFO IVA'
 
-        : (id === 'amad_building')
+                        : (id === 'amad_building')
 
-        ? 'Agribusiness and Marketing Assistance Division (AMAD) | DA-RFO IVA'
+                            ? 'Agribusiness and Marketing Assistance Division (AMAD) | DA-RFO IVA'
 
-        : (id === 'mis_rafis_building')
+                            : (id === 'mis_rafis_building')
 
-        ? 'Management Information Systems (MIS) & Regional Agriculture and Fisheries Information Section (RAFIS) | DA-RFO IVA'
+                                ? 'Management Information Systems (MIS) & Regional Agriculture and Fisheries Information Section (RAFIS) | DA-RFO IVA'
 
-        : (id === 'pgrc_building')
+                                : (id === 'pgrc_building')
 
-        ? 'Plant Genetic Resources Center'
+                                    ? 'Plant Genetic Resources Center'
 
-        : (id === 'prdp_building')
+                                    : (id === 'prdp_building')
 
-        ? 'Philippine Rural Development Project Scale-Up | RPCO 4A'
+                                        ? 'Philippine Rural Development Project Scale-Up | RPCO 4A'
 
-        : (id === 'lares_agricultural_supplies_storage')
+                                        : (id === 'lares_agricultural_supplies_storage')
 
-        ? 'DA-LARES Agricultural Supplies Storage | Farm Inputs & Logistics Warehouse | DA-RFO IVA'
+                                            ? 'DA-LARES Agricultural Supplies Storage | Farm Inputs & Logistics Warehouse | DA-RFO IVA'
 
-        : (id === 'ored_building')
+                                            : (id === 'ored_building')
 
-        ? 'Office of the Regional Executive Director | DA-RFO IVA'
+                                                ? 'Office of the Regional Executive Director | DA-RFO IVA'
 
-        : (id === 'admin_building')
+                                                : (id === 'admin_building')
 
-        ? 'Administrative Building | DA-RFO IVA'
+                                                    ? 'Administrative Building | DA-RFO IVA'
 
-        : (id === 'lares_building')
+                                                    : (id === 'lares_building')
 
-        ? 'Lipa Agricultural Research & Experiment Station | Main Research Office'
+                                                        ? 'Lipa Agricultural Research & Experiment Station | Main Research Office'
 
-        : (id === 'laboratory_building')
+                                                        : (id === 'laboratory_building')
 
-        ? 'Post Harvest & Food Processing Facility | DA-BAR / DA-RFO IVA'
+                                                            ? 'Post Harvest & Food Processing Facility | DA-BAR / DA-RFO IVA'
 
-        : (id === 'f2c2_building')
+                                                            : (id === 'f2c2_building')
 
-        ? 'Farm and Fisheries Clustering and Consolidation (F2C2) Office'
+                                                                ? 'Farm and Fisheries Clustering and Consolidation (F2C2) Office'
 
-        : (id === 'ild_building')
+                                                                : (id === 'ild_building')
 
-        ? 'Integrated Laboratories Division (ILD) | DA-RFO IVA'
+                                                                    ? 'Integrated Laboratories Division (ILD) | DA-RFO IVA'
 
-        : (id === 'seaguard_building')
+                                                                    : (id === 'seaguard_building')
 
-        ? 'Corn Germplasm Utilization through Advanced Research and Development (CGUARD) | CALABARZON Crop Research Lab | DA-RFO IVA'
+                                                                        ? 'Corn Germplasm Utilization through Advanced Research and Development (CGUARD) | CALABARZON Crop Research Lab | DA-RFO IVA'
 
-        : (id === 'corn/casava_building')
+                                                                        : (id === 'corn/casava_building')
 
-        ? 'Regional Corn & Cassava Program Office | DA-RFO IVA'
+                                                                            ? 'Regional Corn & Cassava Program Office | DA-RFO IVA'
 
-        : (id === 'rsbsa_building')
+                                                                            : (id === 'rsbsa_building')
 
-        ? 'Registry System for Basic Sectors in Agriculture (RSBSA) Building | DA-RFO IVA'
+                                                                                ? 'Registry System for Basic Sectors in Agriculture (RSBSA) Building | DA-RFO IVA'
 
-        : (id === 'tissue_culture_building')
+                                                                                : (id === 'tissue_culture_building')
 
-        ? 'Tissue Culture Laboratory | Micropropagation & Crop Research Facility | DA-RFO IVA'
+                                                                                    ? 'Tissue Culture Laboratory | Micropropagation & Crop Research Facility | DA-RFO IVA'
 
-        : (id === 'rcpc_building')
+                                                                                    : (id === 'rcpc_building')
 
-        ? 'Regional Crop Protection Center (RCPC) CALABARZON | Plant Health & Pest Management Laboratory | DA-RFO IVA'
+                                                                                        ? 'Regional Crop Protection Center (RCPC) CALABARZON | Plant Health & Pest Management Laboratory | DA-RFO IVA'
 
-        : (id === 'motorpool_barracks')
+                                                                                        : (id === 'motorpool_barracks')
 
-        ? 'DA-LARES Motorpool & Equipment Maintenance Barracks | Compound Support Facility'
+                                                                                            ? 'DA-LARES Motorpool & Equipment Maintenance Barracks | Compound Support Facility'
 
-        : (id === 'rsl_building')
+                                                                                            : (id === 'rsl_building')
 
-        ? 'Regional Soils Laboratory (RSL) | Soil Fertility, Chemistry & Water Analysis Facility | DA-RFO IVA'
+                                                                                                ? 'Regional Soils Laboratory (RSL) | Soil Fertility, Chemistry & Water Analysis Facility | DA-RFO IVA'
 
-        : (id === 'exit_guard_house_1')
+                                                                                                : (id === 'exit_guard_house_1')
 
-        ? 'Compound Egress Outpost | Primary Compound Exit & Egress Inspection | DA-RFO IVA'
+                                                                                                    ? 'Compound Egress Outpost | Primary Compound Exit & Egress Inspection | DA-RFO IVA'
 
-        : (id === 'exit_guard_house_2')
+                                                                                                    : (id === 'exit_guard_house_2')
 
-        ? 'Perimeter Security Outpost | Eastern Compound Perimeter & Farm Equipment Checkpoint | DA-RFO IVA'
+                                                                                                        ? 'Perimeter Security Outpost | Eastern Compound Perimeter & Farm Equipment Checkpoint | DA-RFO IVA'
 
-        : (id === 'multi_purpose_administrative_building')
+                                                                                                        : (id === 'multi_purpose_administrative_building')
 
-        ? 'Multi-Purpose Administrative Building | RAED Farm-to-Market Road (FMR) Development Program & Compound Administrative Facility | DA-RFO IVA'
+                                                                                                            ? 'Multi-Purpose Administrative Building | RAED Farm-to-Market Road (FMR) Development Program & Compound Administrative Facility | DA-RFO IVA'
 
-        : (id === 'mushroom_laboratory')
+                                                                                                            : (id === 'mushroom_laboratory')
 
-        ? 'DA-LARES Mushroom Laboratory | Mushroom Research & Spawn Production Facility | DA-RFO IVA'
+                                                                                                                ? 'DA-LARES Mushroom Laboratory | Mushroom Research & Spawn Production Facility | DA-RFO IVA'
 
-        : (id === 'rnd_building')
+                                                                                                                : (id === 'rnd_building')
 
-        ? 'R&D Multipurpose Building | Office of the Chief - Research Division | DA-RFO IVA'
+                                                                                                                    ? 'R&D Multipurpose Building | Office of the Chief - Research Division | DA-RFO IVA'
 
-        : (id === 'plot17_screenhouse_1')
+                                                                                                                    : (id === 'plot17_screenhouse_1')
 
-        ? 'DA-LARES Vegetables Screenhouse 1 | Vegetable Seedling Propagation & Nursery | DA-RFO IVA'
+                                                                                                                        ? 'DA-LARES Vegetables Screenhouse 1 | Vegetable Seedling Propagation & Nursery | DA-RFO IVA'
 
-        : (id === 'plot17_screenhouse_2')
+                                                                                                                        : (id === 'plot17_screenhouse_2')
 
-        ? 'DA-LARES Vegetables Screenhouse 2 | Vegetable Nursery & Crop Production | DA-RFO IVA'
+                                                                                                                            ? 'DA-LARES Vegetables Screenhouse 2 | Vegetable Nursery & Crop Production | DA-RFO IVA'
 
-        : (id === 'plot17_screenhouse_3')
+                                                                                                                            : (id === 'plot17_screenhouse_3')
 
-        ? 'DA-LARES Citrus Mother Plants Screenhouse | Disease-Free Citrus Foundation Block | DA-RFO IVA'
+                                                                                                                                ? 'DA-LARES Citrus Mother Plants Screenhouse | Disease-Free Citrus Foundation Block | DA-RFO IVA'
 
-        : (id === 'plot17_screenhouse_4')
+                                                                                                                                : (id === 'plot17_screenhouse_4')
 
-        ? 'DA-LARES Embryo Cultured Macapuno Seedlings & Tissue Cultured Banana Screenhouse | Seedling Acclimatization & Hardening | DA-RFO IVA'
+                                                                                                                                    ? 'DA-LARES Embryo Cultured Macapuno Seedlings & Tissue Cultured Banana Screenhouse | Seedling Acclimatization & Hardening | DA-RFO IVA'
 
-        : (id === 'plot17_screenhouse_5')
+                                                                                                                                    : (id === 'plot17_screenhouse_5')
 
-        ? 'DA-LARES Coffee Seedlings Screenhouse | Clonal Coffee Seedling Nursery & Shade Facility | DA-RFO IVA'
+                                                                                                                                        ? 'DA-LARES Coffee Seedlings Screenhouse | Clonal Coffee Seedling Nursery & Shade Facility | DA-RFO IVA'
 
-        : (id === 'plot18_greenhouse_complex')
+                                                                                                                                        : (id === 'plot18_greenhouse_complex')
 
-        ? 'DA-LARES Citrus Seedlings Screenhouse (Screenhouses 6–8) | Certified Citrus Rootstocks & Scion Complex | DA-RFO IVA'
+                                                                                                                                            ? 'DA-LARES Citrus Seedlings Screenhouse (Screenhouses 6–8) | Certified Citrus Rootstocks & Scion Complex | DA-RFO IVA'
 
-        : (id === 'plot18_screenhouse_9')
+                                                                                                                                            : (id === 'plot18_screenhouse_9')
 
-        ? 'DA-LARES Citrus Seedlings Screenhouse (Screenhouse 9) | Hoop Trellis & Potting Nursery Facility | DA-RFO IVA'
+                                                                                                                                                ? 'DA-LARES Citrus Seedlings Screenhouse (Screenhouse 9) | Hoop Trellis & Potting Nursery Facility | DA-RFO IVA'
 
-        : (id === 'warehouse_1')
+                                                                                                                                                : (id === 'warehouse_1')
 
-        ? 'Warehouse 1 | DA-LARES Synthetic Fertilizer & Pesticide Storage | Chemical Inputs & Agrochemicals Warehouse | DA-RFO IVA'
+                                                                                                                                                    ? 'Warehouse 1 | DA-LARES Synthetic Fertilizer & Pesticide Storage | Chemical Inputs & Agrochemicals Warehouse | DA-RFO IVA'
 
-        : (id === 'lares_farm_machinery_shed_1')
+                                                                                                                                                    : (id === 'lares_farm_machinery_shed_1')
 
-        ? 'Warehouse 2 | DA-LARES Farm Machinery Shed 1 | Agricultural Implements & Machinery Staging Facility | DA-RFO IVA'
+                                                                                                                                                        ? 'Warehouse 2 | DA-LARES Farm Machinery Shed 1 | Agricultural Implements & Machinery Staging Facility | DA-RFO IVA'
 
-        : (id === 'lares_organic_fertilizer_storage')
+                                                                                                                                                        : (id === 'lares_organic_fertilizer_storage')
 
-        ? 'Warehouse 3 | DA-LARES Organic Fertilizer Storage | Soil Conditioners & Amendments Warehouse | DA-RFO IVA'
+                                                                                                                                                            ? 'Warehouse 3 | DA-LARES Organic Fertilizer Storage | Soil Conditioners & Amendments Warehouse | DA-RFO IVA'
 
-        : (id === 'warehouse_3')
+                                                                                                                                                            : (id === 'warehouse_3')
 
-        ? 'Warehouse 4 | DA-LARES Corn Seed Processing Facility | Seed Conditioning & Packing Plant | DA-RFO IVA'
+                                                                                                                                                                ? 'Warehouse 4 | DA-LARES Corn Seed Processing Facility | Seed Conditioning & Packing Plant | DA-RFO IVA'
 
-        : (id === 'warehouse_4')
+                                                                                                                                                                : (id === 'warehouse_4')
 
-        ? 'Warehouse 5 | DA-LARES Farm Machinery Shed 2 | Tractor & Field Implements Fleet Bay | DA-RFO IVA'
+                                                                                                                                                                    ? 'Warehouse 5 | DA-LARES Farm Machinery Shed 2 | Tractor & Field Implements Fleet Bay | DA-RFO IVA'
 
-        : (id === 'warehouse_5')
+                                                                                                                                                                    : (id === 'warehouse_5')
 
-        ? 'Warehouse 6 | DA-LARES Rice Banner Warehouse | Rice Program Logistics & Buffer Stock Facility | DA-RFO IVA'
+                                                                                                                                                                        ? 'Warehouse 6 | DA-LARES Rice Banner Warehouse | Rice Program Logistics & Buffer Stock Facility | DA-RFO IVA'
 
-        : (id === 'warehouse_6')
+                                                                                                                                                                        : (id === 'warehouse_6')
 
-        ? 'Warehouse 7 | DA-LARES Cassava Dryer | Cassava Chip Drying & Biomass Furnace Shed | DA-RFO IVA'
+                                                                                                                                                                            ? 'Warehouse 7 | DA-LARES Cassava Dryer | Cassava Chip Drying & Biomass Furnace Shed | DA-RFO IVA'
 
-        : (id === 'warehouse_7')
+                                                                                                                                                                            : (id === 'warehouse_7')
 
-        ? 'Warehouse 8 | DA-LARES Corn Banner Warehouse | Corn Seed Reserve & Regional Logistics Center | DA-RFO IVA'
+                                                                                                                                                                                ? 'Warehouse 8 | DA-LARES Corn Banner Warehouse | Corn Seed Reserve & Regional Logistics Center | DA-RFO IVA'
 
-        : 'DA-LARES Facility';
+                                                                                                                                                                                : 'DA-LARES Facility';
 
 
 
     const isSubPlot = (f.properties && f.properties.isSubPlot === true) ||
 
-                      id.startsWith('plot17_') ||
+        id.startsWith('plot17_') ||
 
-                      id.startsWith('plot18_') ||
+        id.startsWith('plot18_') ||
 
-                      id.endsWith('_annex') ||
+        id.endsWith('_annex') ||
 
-                      id.endsWith('_headhouse');
+        id.endsWith('_headhouse');
 
 
 
@@ -5729,9 +5729,9 @@ export function getBuildingById(buildingId) {
 
 export const BUILDING_ENTRANCES = (typeof window !== "undefined" && window.BUILDING_ENTRANCES) ? window.BUILDING_ENTRANCES : {};
 
-if (typeof window !== "undefined") { 
+if (typeof window !== "undefined") {
 
-    window.BUILDING_ENTRANCES = BUILDING_ENTRANCES; 
+    window.BUILDING_ENTRANCES = BUILDING_ENTRANCES;
 
     window.BUILDING_DIRECTORY = BUILDING_DIRECTORY;
 
@@ -7434,6 +7434,674 @@ export const CUSTOM_3D_BUILDINGS = {
         modelUrl: 'models/qares_conference_hall.glb?v=1',
 
         coords: [121.37179844, 13.94324557],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_560': {
+
+        modelId: 'qares_storehouse_v1',
+
+        modelUrl: 'models/qares_storehouse.glb?v=1',
+
+        coords: [121.37199771, 13.94324134],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_664': {
+
+        modelId: 'qares_organic_input_production_v1',
+
+        modelUrl: 'models/qares_organic_input_production.glb?v=1',
+
+        coords: [121.37200234, 13.94331365],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_705': {
+
+        modelId: 'qares_organic_input_storage_v1',
+
+        modelUrl: 'models/qares_organic_input_storage.glb?v=1',
+
+        coords: [121.37207431, 13.94338561],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_876': {
+
+        modelId: 'qares_vermicomposing_facility_30_v1',
+
+        modelUrl: 'models/qares_vermicomposing_facility_30.glb?v=1',
+
+        coords: [121.37200129, 13.94341474],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_136': {
+
+        modelId: 'qares_spis_1_v1',
+
+        modelUrl: 'models/qares_spis_1.glb?v=1',
+
+        coords: [121.37176816, 13.94343670],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_8': {
+
+        modelId: 'qares_cacao_research_center_v1',
+
+        modelUrl: 'models/qares_cacao_research_center.glb?v=1',
+
+        coords: [121.37161950, 13.94323620],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_4': {
+
+        modelId: 'qares_admin_building_v1',
+
+        modelUrl: 'models/qares_admin_building.glb?v=1',
+
+        coords: [121.37122919, 13.94335116],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_690_2': {
+
+        modelId: 'qares_water_tank_v1',
+
+        modelUrl: 'models/qares_water_tank.glb?v=1',
+
+        coords: [121.37130905, 13.94344026],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_tissue_culture_lab': {
+
+        modelId: 'qares_embryo_tissue_culture_lab_v1',
+
+        modelUrl: 'models/qares_embryo_tissue_culture_lab.glb?v=1',
+
+        coords: [121.37063757, 13.94358493],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_6': {
+
+        modelId: 'qares_magdalo_building_v1',
+
+        modelUrl: 'models/qares_magdalo_building.glb?v=1',
+
+        coords: [121.37043721, 13.94366089],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_628': {
+
+        modelId: 'qares_staff_house_a_v1',
+
+        modelUrl: 'models/qares_staff_house_a.glb?v=1',
+
+        coords: [121.37008963, 13.94377947],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_578': {
+
+        modelId: 'qares_staff_house_b_v1',
+
+        modelUrl: 'models/qares_staff_house_b.glb?v=1',
+
+        coords: [121.36992617, 13.94384100],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_420': {
+
+        modelId: 'qares_staff_house_c_v1',
+
+        modelUrl: 'models/qares_staff_house_c.glb?v=1',
+
+        coords: [121.36974884, 13.94389455],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_74': {
+
+        modelId: 'qares_staff_house_d_v1',
+
+        modelUrl: 'models/qares_staff_house_d.glb?v=1',
+
+        coords: [121.36957392, 13.94395906],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_162': {
+
+        modelId: 'qares_staff_house_e_v1',
+
+        modelUrl: 'models/qares_staff_house_e.glb?v=1',
+
+        coords: [121.36940054, 13.94400443],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_563': {
+
+        modelId: 'qares_staff_house_f_v1',
+
+        modelUrl: 'models/qares_staff_house_f.glb?v=1',
+
+        coords: [121.36923422, 13.94406355],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_812': {
+
+        modelId: 'qares_staff_house_g_v1',
+
+        modelUrl: 'models/qares_staff_house_g.glb?v=1',
+
+        coords: [121.36895176, 13.94414241],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_7': {
+
+        modelId: 'qares_guest_house_v1',
+
+        modelUrl: 'models/qares_guest_house.glb?v=1',
+
+        coords: [121.36962621, 13.94362779],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_988': {
+
+        modelId: 'qares_makapuno_screenhouse_v1',
+
+        modelUrl: 'models/qares_makapuno_screenhouse.glb?v=1',
+
+        coords: [121.37114395, 13.94363555],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_pmpu_office': {
+
+        modelId: 'qares_pmpu_office_v1',
+
+        modelUrl: 'models/qares_pmpu_office.glb?v=1',
+
+        coords: [121.37147559, 13.94343343],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_122': {
+
+        modelId: 'qares_storage_facility_v1',
+
+        modelUrl: 'models/qares_storage_facility.glb?v=1',
+
+        coords: [121.37073046, 13.94440917],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_531': {
+
+        modelId: 'qares_aws_v1',
+
+        modelUrl: 'models/qares_aws.glb?v=1',
+
+        coords: [121.36983040, 13.94493824],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_642': {
+
+        modelId: 'qares_spis_2_v1',
+
+        modelUrl: 'models/qares_spis_2.glb?v=2',
+
+        coords: [121.37087068, 13.94547706],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_13': {
+
+        modelId: 'qares_unknown_building_2_v1',
+
+        modelUrl: 'models/qares_unknown_building_2.glb?v=1',
+
+        coords: [121.37093371, 13.94369126],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_540': {
+
+        modelId: 'qares_rest_house_2_v1',
+
+        modelUrl: 'models/qares_rest_house_2.glb?v=1',
+
+        coords: [121.37100651, 13.94374546],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_5': {
+
+        modelId: 'qares_research_building_v1',
+
+        modelUrl: 'models/qares_research_building.glb?v=1',
+
+        coords: [121.37084940, 13.94349130],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_nursery_a': {
+
+        modelId: 'qares_nursery_a_v1',
+
+        modelUrl: 'models/qares_nursery_a.glb?v=1',
+
+        coords: [121.37078167, 13.94377944],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_680': {
+
+        modelId: 'qares_wine_lab_v1',
+
+        modelUrl: 'models/qares_wine_lab.glb?v=1',
+
+        coords: [121.37094094, 13.94383251],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_532': {
+
+        modelId: 'qares_nursery_b_v1',
+
+        modelUrl: 'models/qares_nursery_b.glb?v=1',
+
+        coords: [121.37134889, 13.94358930],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_616': {
+
+        modelId: 'qares_bsf_facility_v1',
+
+        modelUrl: 'models/qares_bsf_facility.glb?v=1',
+
+        coords: [121.37134149, 13.94369566],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_852': {
+
+        modelId: 'qares_vermicomposing_28_v1',
+
+        modelUrl: 'models/qares_vermicomposing_28.glb?v=1',
+
+        coords: [121.37121665, 13.94370126],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_182': {
+
+        modelId: 'qares_nursery_c_v1',
+
+        modelUrl: 'models/qares_nursery_c.glb?v=1',
+
+        coords: [121.37159452, 13.94337463],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_455': {
+
+        modelId: 'qares_storage_complex_v3',
+
+        modelUrl: 'models/qares_storage_complex.glb?v=3',
+
+        coords: [121.37060040, 13.94380150],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_653': {
+
+        modelId: null,
+
+        modelUrl: null,
+
+        mergedInto: 'qares_facility_455',
+
+        coords: [121.37063143, 13.94389022],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_365': {
+
+        modelId: null,
+
+        modelUrl: null,
+
+        mergedInto: 'qares_facility_455',
+
+        coords: [121.37062560, 13.94396747],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_660': {
+
+        modelId: null,
+
+        modelUrl: null,
+
+        mergedInto: 'qares_facility_455',
+
+        coords: [121.37050344, 13.94401378],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_591': {
+
+        modelId: 'qares_fert_complex_v3',
+
+        modelUrl: 'models/qares_fert_complex.glb?v=3',
+
+        coords: [121.37029954, 13.94395803],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_809': {
+
+        modelId: null,
+
+        modelUrl: null,
+
+        mergedInto: 'qares_facility_591',
+
+        coords: [121.37027166, 13.94389166],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_863': {
+
+        modelId: null,
+
+        modelUrl: null,
+
+        mergedInto: 'qares_facility_591',
+
+        coords: [121.37025342, 13.94384792],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_371': {
+
+        modelId: null,
+
+        modelUrl: null,
+
+        mergedInto: 'qares_facility_591',
+
+        coords: [121.37021053, 13.94383317],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_111': {
+
+        modelId: 'qares_trichogramma_center_v1',
+
+        modelUrl: 'models/qares_trichogramma_center.glb?v=1',
+
+        coords: [121.37031879, 13.94408308],
 
         rotation: 0.0,
 

@@ -4,7 +4,7 @@
 import { STATIONS, DEFAULT_STATION_ID, DEFAULT_FILTER_TYPES, getActiveStationDefaultView, getStationIntroViews } from './data/stations.js';
 import { state } from './data/state.js';
 import { map, stopIntroAnimation, playIntroAnimation, setupMapboxStandardLayers, setup3DBuildingModelsLayer, setupStation3DModels, safeMoveLayer, syncGoogleSatelliteVisibility } from './map-setup.js';
-import { isLowPolyMode } from './performance.js';
+import { isLowPolyMode, getAdaptiveDroneMaxZoom } from './performance.js';
 import { INTRO_START_VIEW } from './data/config.js';
 import { buildDirectory, renderStatusFiltersInDropdowns } from './sidebar.js';
 import { isFacilityStatusVisible, normalizeFacilityStatus, renderFacilityStatusBadgeHtml } from './status-filter.js';
@@ -116,13 +116,17 @@ function renderDynamicStationContainers(activeStationId) {
             const isActive = st.id === activeStationId;
             const isLive = st.status === 'active';
             const isCares = st.id === 'cares';
-            const tags = Array.isArray(st.welcomeTags) ? st.welcomeTags.slice(0, 3) : [];
+            const rawTags = Array.isArray(st.welcomeTags) ? st.welcomeTags : [];
+            const tags = (state.accessMode === 'full'
+                ? rawTags
+                : rawTags.filter(t => !/agricultural\s*plot/i.test(String(t)))
+            ).slice(0, 3);
             const badgeHtml = isLive
                 ? `<span class="dash-wsc-badge active"><span class="dash-pulse-dot"></span> Active Flagship</span>`
                 : (isCares
                     ? `<span class="dash-wsc-badge dev">Coming Soon</span>`
                     : `<span class="dash-wsc-badge dev">Under Development</span>`);
-            const ctaText = isLive ? 'Enter Campus' : (isCares ? 'Under Dev' : 'Preview Station');
+            const ctaText = isLive ? 'Enter Compound' : (isCares ? 'Under Dev' : 'Preview Station');
             return `
                 <div class="dash-welcome-station-card${isActive ? ' active' : ''}" data-station="${escapeHtml(st.id)}" onclick="selectWelcomeStation('${escapeHtml(st.id)}')" title="Select ${escapeHtml(st.name)} Station">
                     <div class="dash-wsc-top">
@@ -157,7 +161,7 @@ function renderDynamicStationContainers(activeStationId) {
             const isDev = st.status === 'under_development';
             const statusClass = isActive ? 'active' : (isDev ? 'dev-badge' : '');
             const statusText = isActive ? 'Active' : (isDev ? 'Under Dev' : 'Select');
-            const suffix = st.status === 'active' ? 'Main Campus' : 'Under Development';
+            const suffix = st.status === 'active' ? 'Main Compound' : 'Under Development';
             return `
                 <div class="phone-station-card${isActive ? ' active' : ''}" data-station="${escapeHtml(st.id)}" onclick="handlePhoneSelectStation('${escapeHtml(st.id)}')">
                     <div class="psc-icon-wrap">
@@ -183,7 +187,11 @@ function renderDynamicStationContainers(activeStationId) {
         );
         const activeSt = STATIONS[activeStationId] || STATIONS.lares;
         const customDescs = (activeSt && activeSt.filterDescriptions) || {};
-        fdmOptions.innerHTML = DEFAULT_FILTER_TYPES.map(ft => {
+        const isFullAccess = state.accessMode === 'full';
+        const visibleFilterTypes = isFullAccess
+            ? DEFAULT_FILTER_TYPES
+            : DEFAULT_FILTER_TYPES.filter(ft => ft.id !== 'trial_sites' && ft.id !== 'orchard');
+        fdmOptions.innerHTML = visibleFilterTypes.map(ft => {
             const desc = customDescs[ft.id] || ft.defaultDesc;
             const checkedAttr = prevChecked.has(ft.id) ? ' checked' : '';
             return `
@@ -408,7 +416,7 @@ export function performStationSwitch(stationId) {
 
     if (targetStation && targetStation.status === 'under_development') {
         if (typeof showMobileToast === 'function') {
-            showMobileToast(`⚠️ ${targetStation.name} is under development — viewing 3D campus preview`, 4000);
+            showMobileToast(`⚠️ ${targetStation.name} is under development — viewing 3D compound preview`, 4000);
         }
     }
 
@@ -961,7 +969,7 @@ export function loadQARESData() {
                 ],
                 tileSize: 256,
                 minzoom: 14,
-                maxzoom: 21,
+                maxzoom: getAdaptiveDroneMaxZoom(),
                 bounds: [121.366888, 13.941220, 121.376150, 13.950960]
             });
         }
@@ -2262,7 +2270,7 @@ export function renderRARESDirectory(data = raresBuildingsBaseline, filterCat = 
     if (totalItems === 0) {
         html += `<div style="padding: 36px 16px; text-align: center; color: #94a3b8; font-size: 13px; line-height: 1.5;">
             <div style="font-size: 28px; margin-bottom: 8px;">🌿</div>
-            <div style="font-weight: 600; color: #e2e8f0; margin-bottom: 4px;">DA-RARES Tanay Campus Active</div>
+            <div style="font-weight: 600; color: #e2e8f0; margin-bottom: 4px;">DA-RARES Tanay Compound Active</div>
             <div style="font-size: 11px; color: #64748b; margin-top: 4px;">No matching facilities or plots found for active filters.</div>
         </div>`;
     } else {
@@ -2322,7 +2330,7 @@ export function renderRARESDirectory(data = raresBuildingsBaseline, filterCat = 
         if (totalItems === 0) {
             phtml = `<div style="padding: 36px 16px; text-align: center; color: #94a3b8; font-size: 13px; line-height: 1.5;">
                 <div style="font-size: 28px; margin-bottom: 8px;">🌿</div>
-                <div style="font-weight: 600; color: #e2e8f0; margin-bottom: 4px;">DA-RARES Tanay Campus Active</div>
+                <div style="font-weight: 600; color: #e2e8f0; margin-bottom: 4px;">DA-RARES Tanay Compound Active</div>
                 <div style="font-size: 11px; color: #64748b; margin-top: 4px;">No matching facilities or plots found for active filters.</div>
             </div>`;
         } else {
@@ -2466,7 +2474,7 @@ export function loadRARESData() {
                 ],
                 tileSize: 256,
                 minzoom: 14,
-                maxzoom: 21,
+                maxzoom: getAdaptiveDroneMaxZoom(),
                 bounds: [121.3366, 14.5727, 121.3421, 14.5773]
             });
         }
@@ -3125,9 +3133,9 @@ export function showStationDevModal(stationId) {
 
     if (descEl) {
         if (isCares) {
-            descEl.innerHTML = `The interactive 3D digital campus map and wayfinding directory for <strong>DA-CARES</strong> is currently undergoing initial surveying and boundary registration. Campus visualizer is <strong>not yet accessible</strong>.`;
+            descEl.innerHTML = `The interactive 3D digital compound map and wayfinding directory for <strong>DA-CARES</strong> is currently undergoing initial surveying and boundary registration. Compound visualizer is <strong>not yet accessible</strong>.`;
         } else {
-            descEl.innerHTML = `The interactive 3D digital campus map and wayfinding directory for <strong>${escapeHtml(st.name)}</strong> is currently <strong>under development</strong>. 3D architectural models, boundary surveying, and facility directories are actively in progress.`;
+            descEl.innerHTML = `The interactive 3D digital compound map and wayfinding directory for <strong>${escapeHtml(st.name)}</strong> is currently <strong>under development</strong>. 3D architectural models, boundary surveying, and facility directories are actively in progress.`;
         }
     }
 
@@ -3141,7 +3149,7 @@ export function showStationDevModal(stationId) {
             // QARES and RARES: visitors can view visually with a warning
             previewBtn.style.display = 'inline-flex';
             previewBtn.dataset.targetStation = stationId;
-            previewBtn.innerHTML = `<span>Explore 3D Campus (Under Dev) →</span>`;
+            previewBtn.innerHTML = `<span>Explore 3D Compound (Under Dev) →</span>`;
         }
     }
 

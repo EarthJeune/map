@@ -40,6 +40,8 @@ export const state = {
     // Mode & Orientation
     appMode: 'kiosk',
     kioskOrientation: 'landscape',
+    accessMode: 'guest',
+    authenticatedViewer: null,
     isAdmin: (urlAdminParam === '1' || urlAdminParam === 'true'),
     isLegacyMode: false,
 
@@ -58,9 +60,7 @@ export const state = {
     isMapSettingsOpen: false,
     markersVisible: true,
     boundaryVisible: true,
-    plotsVisible: (typeof localStorage !== 'undefined' && localStorage.getItem('da_plots_visible') !== null)
-        ? (localStorage.getItem('da_plots_visible') === 'true')
-        : false,
+    plotsVisible: false,
     performanceProfile: (typeof localStorage !== 'undefined' && (() => {
         try { return localStorage.getItem('da_kiosk_perf_profile'); } catch (e) { return null; }
     })()) || 'auto',

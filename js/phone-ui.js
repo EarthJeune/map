@@ -1059,7 +1059,7 @@ export function updateWelcomeModalActiveStation() {
     if (proceedBtn) {
         const btnText = proceedBtn.querySelector('span:first-child');
         if (btnText) {
-            btnText.textContent = 'Explore Campus';
+            btnText.textContent = 'Explore Compound';
         }
     }
 }
@@ -1099,7 +1099,7 @@ export function closeDashWelcomeModal(event) {
         }, 260);
     }
     // Play signature cinematic intro fly-in once upon proceeding or initial dismiss
-    // (skip generic campus intro if user scanned a specific destination building via QR)
+    // (skip generic compound intro if user scanned a specific destination building via QR)
     if (!state.hasInitialIntroPlayed) {
         state.hasInitialIntroPlayed = true;
         if (!state.selectedBuildingId && !state.activeRoute && typeof window.playIntroAnimation === 'function') {
@@ -1455,7 +1455,7 @@ export function renderPhoneDirectory(filter = '') {
 
 
 
-    let headerLabel = 'ALL CAMPUS PLACES';
+    let headerLabel = 'ALL FACILITY PLACES';
 
     if (hasTypeFilters && lowerFilter) {
 
@@ -1471,7 +1471,7 @@ export function renderPhoneDirectory(filter = '') {
 
     } else {
 
-        headerLabel = `CAMPUS DIRECTORY (${totalCount})`;
+        headerLabel = `FACILITY DIRECTORY (${totalCount})`;
 
     }
 
@@ -2022,7 +2022,7 @@ export function showPhoneBuildingDetails(buildingId, targetOffice = '') {
     if (titleEl) titleEl.textContent = building.name;
     if (descEl) {
         descEl.textContent = isGate
-            ? (building.desc || 'Campus Access Gate')
+            ? (building.desc || 'Compound Access Gate')
             : (isUnderDevStation ? (dbCompactTag || building.category || 'Facility') : (wfInfo.compactTag || building.desc || 'Research Facility'));
     }
     const pStatusEl = document.getElementById('phone-bldg-status-pill');
@@ -2052,7 +2052,7 @@ export function showPhoneBuildingDetails(buildingId, targetOffice = '') {
         if (visualCard) visualCard.style.display = '';
         if (servicesCard) servicesCard.style.display = '';
         if (visualEl) {
-            const rawVis = isGate ? (building.desc || 'Campus Perimeter Gate') : (wfInfo.visualLandmark || '');
+            const rawVis = isGate ? (building.desc || 'Compound Perimeter Gate') : (wfInfo.visualLandmark || '');
             visualEl.dataset.rawText = rawVis;
             visualEl.innerHTML = highlightSearchTermsHtml(rawVis, activePhoneQuery);
         }
@@ -2062,7 +2062,7 @@ export function showPhoneBuildingDetails(buildingId, targetOffice = '') {
                 servicesEl.dataset.rawText = '';
                 servicesEl.innerHTML = `
                     <div style="font-size:12px; color:#f8fafc;">
-                        Official campus ingress / egress checkpoint staffed by DA security personnel.
+                        Official compound ingress / egress checkpoint staffed by DA security personnel.
                         ${building.guardHouseName ? `<br><span style="color:#38bdf8; font-weight:600;">Stationed Post:</span> ${escapeSearchHtml(building.guardHouseName)}` : ''}
                     </div>
                 `;

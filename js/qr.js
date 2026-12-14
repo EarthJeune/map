@@ -216,7 +216,7 @@ export function openQRZoomModal(buildingId) {
     const subtitleEl = modal.querySelector('.qr-zoom-subtitle');
     if (subtitleEl) {
         subtitleEl.textContent = (targetBuilding === '1')
-            ? 'Point camera at QR code to open the 3D campus map on your phone'
+            ? 'Point camera at QR code to open the 3D compound map on your phone'
             : 'Point camera at QR code to open live route';
     }
 

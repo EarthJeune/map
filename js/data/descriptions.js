@@ -5,7 +5,7 @@ export const BUILDING_WAYFINDING_INFO = {
     'guard_house': {
         compactTag: 'Station Security Checkpoint',
         visualLandmark: 'Security checkpoint booth with red hip roof and sliding inspection windows located near the compound main entrance.',
-        keyServices: 'Station security checkpoint, visitor identification & logging, vehicle pass issuance, and campus gate access control.'
+        keyServices: 'Station security checkpoint, visitor identification & logging, vehicle pass issuance, and compound gate access control.'
     },
     'ored_building': {
         compactTag: 'Executive Hub • 6 offices',
@@ -59,7 +59,7 @@ export const BUILDING_WAYFINDING_INFO = {
     },
     'tanco_hall_building': {
         compactTag: 'Operations Hall • 8 offices',
-        visualLandmark: 'Two-story administrative hall with multi-tier roofs, prominent facade, and covered connection to the campus road.',
+        visualLandmark: 'Two-story administrative hall with multi-tier roofs, prominent facade, and covered connection to the compound road.',
         keyServices: 'PMED Office of the Chief, Adaptation and Mitigation Initiative in Agriculture (AMIA), Civil Society Organizations (CSO), Gender and Development (GAD), Planning and Programming Section (PPS), Monitoring and Evaluation Section (MNE / MES), Planning, Monitoring and Evaluation Division (PMED), and Bidding and Awards Committee (BAC).'
     },
     'mis_rafis_building': {
@@ -69,7 +69,7 @@ export const BUILDING_WAYFINDING_INFO = {
     },
     'mis_building': {
         compactTag: 'IT & Network Operations',
-        visualLandmark: 'Technical facility housing campus server systems, networking hardware, and compound internet connectivity infrastructure.',
+        visualLandmark: 'Technical facility housing compound server systems, networking hardware, and compound internet connectivity infrastructure.',
         keyServices: 'Management Information Systems, compound network management, workstation support, and database administration.'
     },
     'rafis_building': {
@@ -250,7 +250,7 @@ export const BUILDING_WAYFINDING_INFO = {
     'plot22_water_tank': {
         compactTag: 'Water Supply & Sprinkler Irrigation',
         visualLandmark: 'Elevated structural steel water tower with stainless storage tank, circular perimeter catwalk platform with safety railing, central water riser pipe, and modernization project signboard.',
-        keyServices: 'Campus water distribution, high-pressure sprinkler irrigation for coffee and agricultural trial plots, overhead water storage, and central plumbing buffer reserves.'
+        keyServices: 'Compound water distribution, high-pressure sprinkler irrigation for coffee and agricultural trial plots, overhead water storage, and central plumbing buffer reserves.'
     },
     'plot22_comfort_room': {
         compactTag: 'Sanitation & Irrigation Hub',

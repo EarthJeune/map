@@ -216,6 +216,23 @@ export function isLowPolyMode() {
     return isEcoPerfMode();
 }
 
+// Adaptive Drone Orthomosaic maxzoom for slow mobile data / bad signal (cuts tile volume 4x-16x via smooth overzoom)
+export function getAdaptiveDroneMaxZoom() {
+    if (typeof navigator === 'undefined') return 21;
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const eff = conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : '';
+    const saveData = Boolean(conn && conn.saveData);
+    const downlink = conn && Number.isFinite(Number(conn.downlink)) ? Number(conn.downlink) : null;
+
+    if (saveData || eff === 'slow-2g' || eff === '2g' || eff === '3g' || (downlink !== null && downlink > 0 && downlink < 2.0)) {
+        return 19;
+    }
+    if (isMobileDevice()) {
+        return isEcoPerfMode() ? 19 : 20;
+    }
+    return 21;
+}
+
 // 2. Compute Optimal Pixel Ratio (Differentiated for Mobile vs Kiosk)
 export function getOptimalPixelRatio() {
     if (typeof window === 'undefined') return 1.0;
