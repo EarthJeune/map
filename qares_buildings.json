@@ -17,7 +17,7 @@
         "color_code": "red",
         "filter_type": "Buildings",
         "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_roof_color": "#ef4444",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -79,7 +79,7 @@
         "roof_color": "#dc2626",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
+        "user_color": "#dc2626",
         "user_roof_color": "#dc2626",
         "user_color_code": "red",
         "user_category": "Buildings"
@@ -126,8 +126,8 @@
         "roof_color": "#e11d48",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#e11d48",
+        "user_roof_color": "#e11d48",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -173,8 +173,8 @@
         "roof_color": "#b91c1c",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#b91c1c",
+        "user_roof_color": "#b91c1c",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -268,8 +268,8 @@
         "roof_color": "#f43f5e",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#f43f5e",
+        "user_roof_color": "#f43f5e",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -279,6 +279,18 @@
             [
               121.37086732205307,
               13.943616358717563
+            ],
+            [
+              121.37081418601531,
+              13.943635706564276
+            ],
+            [
+              121.37077699073524,
+              13.943537299758484
+            ],
+            [
+              121.37083153604135,
+              13.943517933705401
             ],
             [
               121.37079689257075,
@@ -339,8 +351,8 @@
         "roof_color": "#ea580c",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#ea580c",
+        "user_roof_color": "#ea580c",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -386,8 +398,8 @@
         "roof_color": "#991b1b",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#991b1b",
+        "user_roof_color": "#991b1b",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -433,8 +445,8 @@
         "roof_color": "#be123c",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#be123c",
+        "user_roof_color": "#be123c",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -496,8 +508,8 @@
         "roof_color": "#f87171",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#f87171",
+        "user_roof_color": "#f87171",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -543,8 +555,8 @@
         "roof_color": "#c2410c",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#c2410c",
+        "user_roof_color": "#c2410c",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -590,8 +602,8 @@
         "roof_color": "#9f1239",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#9f1239",
+        "user_roof_color": "#9f1239",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -653,8 +665,8 @@
         "roof_color": "#fb7185",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#fb7185",
+        "user_roof_color": "#fb7185",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -664,6 +676,22 @@
             [
               121.37198904354568,
               13.943354962798452
+            ],
+            [
+              121.37198476559911,
+              13.943348682706647
+            ],
+            [
+              121.37196031866166,
+              13.943357617038384
+            ],
+            [
+              121.37194685627813,
+              13.943322041280583
+            ],
+            [
+              121.37197193431862,
+              13.943312478609094
             ],
             [
               121.37196514463295,
@@ -700,8 +728,8 @@
         "roof_color": "#881337",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#881337",
+        "user_roof_color": "#881337",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -721,24 +749,16 @@
               13.943736202899814
             ],
             [
-              121.37053929479208,
-              13.943775782285229
+              121.37054024535206,
+              13.943774848818379
             ],
             [
-              121.37060466223431,
-              13.943944928279905
+              121.37057541198796,
+              13.94386680282425
             ],
             [
-              121.37044356457193,
-              13.944006577966292
-            ],
-            [
-              121.37046582486067,
-              13.944060407413687
-            ],
-            [
-              121.37070669553009,
-              13.943965898382928
+              121.37066055281433,
+              13.943835338321929
             ],
             [
               121.37064086571064,
@@ -754,13 +774,13 @@
       "type": "Feature",
       "properties": {
         "id": "qares_facility_591",
-        "name": "Fertilizer Storage",
+        "name": "Organic Fertilizer",
         "height": 4.5,
         "min_height": 0,
         "station": "qares",
         "category": "Buildings",
-        "color": "#e02424",
-        "roof_color": "#e02424",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
         "color_code": "red",
         "filter_type": "Buildings",
         "user_color": "#ef4444",
@@ -772,48 +792,24 @@
         "coordinates": [
           [
             [
-              121.37029538356762,
-              13.944019327148027
+              121.37029515424729,
+              13.944016758619668
             ],
             [
-              121.37035214785311,
-              13.943989423759547
+              121.37035191853278,
+              13.943986855231188
             ],
             [
-              121.37030644272568,
-              13.943901862624173
+              121.37030621340534,
+              13.943899294095814
             ],
             [
-              121.37031618616578,
-              13.94389745366469
+              121.37024715921405,
+              13.94392806401759
             ],
             [
-              121.37025572287092,
-              13.943787809692083
-            ],
-            [
-              121.37015045318213,
-              13.943846880804372
-            ],
-            [
-              121.37017013981131,
-              13.94387955510122
-            ],
-            [
-              121.37021789628642,
-              13.943853228573175
-            ],
-            [
-              121.37023816649838,
-              13.943886328023083
-            ],
-            [
-              121.37022619787852,
-              13.943893823256516
-            ],
-            [
-              121.37029538356762,
-              13.944019327148027
+              121.37029515424729,
+              13.944016758619668
             ]
           ]
         ],
@@ -834,8 +830,8 @@
         "roof_color": "#d946ef",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#d946ef",
+        "user_roof_color": "#d946ef",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -881,8 +877,8 @@
         "roof_color": "#7f1d1d",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#7f1d1d",
+        "user_roof_color": "#7f1d1d",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -936,8 +932,8 @@
         "roof_color": "#f05252",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#f05252",
+        "user_roof_color": "#f05252",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -1007,8 +1003,8 @@
         "roof_color": "#c53030",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#c53030",
+        "user_roof_color": "#c53030",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -1054,8 +1050,8 @@
         "roof_color": "#e53e3e",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#e53e3e",
+        "user_roof_color": "#e53e3e",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -1117,8 +1113,8 @@
         "roof_color": "#dd6b20",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#dd6b20",
+        "user_roof_color": "#dd6b20",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -1164,8 +1160,8 @@
         "roof_color": "#b83280",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#b83280",
+        "user_roof_color": "#b83280",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -1211,8 +1207,8 @@
         "roof_color": "#9b2c2c",
         "color_code": "red",
         "filter_type": "Buildings",
-        "user_color": "#ef4444",
-        "user_roof_color": "#dc2626",
+        "user_color": "#9b2c2c",
+        "user_roof_color": "#9b2c2c",
         "user_color_code": "red",
         "user_category": "Buildings"
       },
@@ -1270,7 +1266,7 @@
         "color": "#94a3b8",
         "roof_color": "#94a3b8",
         "user_color": "#94a3b8",
-        "user_roof_color": "#64748b",
+        "user_roof_color": "#94a3b8",
         "user_color_code": "light_grey",
         "user_category": "Buildings",
         "station": "qares",
@@ -1283,24 +1279,24 @@
         "coordinates": [
           [
             [
-              121.37080259784915,
-              13.943859848583841
+              121.37071317002295,
+              13.943893387828837
             ],
             [
-              121.37074286326532,
-              13.943702623157009
+              121.37065518375027,
+              13.94373514480381
             ],
             [
-              121.3708458439018,
-              13.943665814514532
+              121.37085017871561,
+              13.943665500904558
             ],
             [
               121.37090818026621,
               13.943822028245407
             ],
             [
-              121.37080259784915,
-              13.943859848583841
+              121.37071317002295,
+              13.943893387828837
             ]
           ]
         ],
@@ -1316,7 +1312,7 @@
         "color_code": "light_grey",
         "color": "#64748b",
         "roof_color": "#64748b",
-        "user_color": "#94a3b8",
+        "user_color": "#64748b",
         "user_roof_color": "#64748b",
         "user_color_code": "light_grey",
         "user_category": "Buildings",
@@ -1338,12 +1334,12 @@
               13.943603066921156
             ],
             [
-              121.37119920048644,
-              13.943549854325994
+              121.3711938111129,
+              13.94355147148822
             ],
             [
-              121.37124082445996,
-              13.94367003942574
+              121.37123908563984,
+              13.943669867758217
             ],
             [
               121.37108847880762,
@@ -1363,8 +1359,8 @@
         "color_code": "light_grey",
         "color": "#cbd5e1",
         "roof_color": "#cbd5e1",
-        "user_color": "#94a3b8",
-        "user_roof_color": "#64748b",
+        "user_color": "#cbd5e1",
+        "user_roof_color": "#cbd5e1",
         "user_color_code": "light_grey",
         "user_category": "Buildings",
         "station": "qares",
@@ -1377,24 +1373,24 @@
         "coordinates": [
           [
             [
-              121.37125089194211,
-              13.94364182018981
+              121.37127800228188,
+              13.943700592881015
             ],
             [
-              121.37121841975505,
-              13.943553036389815
+              121.3712199416347,
+              13.94355346308383
             ],
             [
-              121.37142900579931,
-              13.943474053476407
+              121.37142275325573,
+              13.943477997506918
             ],
             [
-              121.37145931312125,
-              13.943567363616665
+              121.37147784689677,
+              13.943624608126356
             ],
             [
-              121.37125089194211,
-              13.94364182018981
+              121.37127800228188,
+              13.943700592881015
             ]
           ]
         ],
@@ -1410,8 +1406,8 @@
         "color_code": "light_grey",
         "color": "#71717a",
         "roof_color": "#71717a",
-        "user_color": "#94a3b8",
-        "user_roof_color": "#64748b",
+        "user_color": "#71717a",
+        "user_roof_color": "#71717a",
         "user_color_code": "light_grey",
         "user_category": "Buildings",
         "station": "qares",
@@ -1448,6 +1444,18 @@
               13.943352592364363
             ],
             [
+              121.37173500108429,
+              13.943452684806225
+            ],
+            [
+              121.37164972404996,
+              13.943496564318272
+            ],
+            [
+              121.37159948113575,
+              13.943402272650236
+            ],
+            [
               121.37152599799526,
               13.943432809850023
             ]
@@ -1466,7 +1474,7 @@
         "color": "#ec4899",
         "roof_color": "#ec4899",
         "user_color": "#ec4899",
-        "user_roof_color": "#db2777",
+        "user_roof_color": "#ec4899",
         "user_color_code": "pink",
         "user_category": "Buildings",
         "station": "qares",
@@ -1479,24 +1487,24 @@
         "coordinates": [
           [
             [
-              121.37125155409285,
-              13.943642978569102
+              121.3712778355661,
+              13.943701606942454
             ],
             [
-              121.37127519231035,
-              13.94370945610396
+              121.37129083795128,
+              13.943733792710802
             ],
             [
-              121.37148045968388,
-              13.943638843973034
+              121.37140513487861,
+              13.94368985222853
             ],
             [
-              121.3714596820534,
-              13.943569082437762
+              121.3713921230854,
+              13.943657520322233
             ],
             [
-              121.37125155409285,
-              13.943642978569102
+              121.3712778355661,
+              13.943701606942454
             ]
           ]
         ],
@@ -1513,7 +1521,7 @@
         "color": "#3b82f6",
         "roof_color": "#3b82f6",
         "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_roof_color": "#3b82f6",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -1530,12 +1538,12 @@
               13.943693324625045
             ],
             [
-              121.37119391052846,
-              13.943737813627308
+              121.37119174544301,
+              13.94373130568195
             ],
             [
-              121.37125875943906,
-              13.943715196282326
+              121.37125620825287,
+              13.943706842617999
             ],
             [
               121.371241847095,
@@ -1560,7 +1568,7 @@
         "color": "#eab308",
         "roof_color": "#eab308",
         "user_color": "#eab308",
-        "user_roof_color": "#ca8a04",
+        "user_roof_color": "#eab308",
         "user_color_code": "yellow",
         "user_category": "Buildings",
         "station": "qares",
@@ -1606,7 +1614,7 @@
         "color_code": "blue",
         "color": "#2563eb",
         "roof_color": "#2563eb",
-        "user_color": "#3b82f6",
+        "user_color": "#2563eb",
         "user_roof_color": "#2563eb",
         "user_color_code": "blue",
         "user_category": "Buildings",
@@ -1653,8 +1661,8 @@
         "color_code": "yellow",
         "color": "#d97706",
         "roof_color": "#d97706",
-        "user_color": "#eab308",
-        "user_roof_color": "#ca8a04",
+        "user_color": "#d97706",
+        "user_roof_color": "#d97706",
         "user_color_code": "yellow",
         "user_category": "Buildings",
         "station": "qares",
@@ -1700,8 +1708,8 @@
         "color_code": "blue",
         "color": "#1d4ed8",
         "roof_color": "#1d4ed8",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#1d4ed8",
+        "user_roof_color": "#1d4ed8",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -1747,8 +1755,8 @@
         "color_code": "blue",
         "color": "#0284c7",
         "roof_color": "#0284c7",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#0284c7",
+        "user_roof_color": "#0284c7",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -1794,8 +1802,8 @@
         "color_code": "blue",
         "color": "#0ea5e9",
         "roof_color": "#0ea5e9",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#0ea5e9",
+        "user_roof_color": "#0ea5e9",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -1841,8 +1849,8 @@
         "color_code": "blue",
         "color": "#1e40af",
         "roof_color": "#1e40af",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#1e40af",
+        "user_roof_color": "#1e40af",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -1888,8 +1896,8 @@
         "color_code": "blue",
         "color": "#0369a1",
         "roof_color": "#0369a1",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#0369a1",
+        "user_roof_color": "#0369a1",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -1935,8 +1943,8 @@
         "color_code": "blue",
         "color": "#4f46e5",
         "roof_color": "#4f46e5",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#4f46e5",
+        "user_roof_color": "#4f46e5",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -1983,7 +1991,7 @@
         "color": "#22c55e",
         "roof_color": "#22c55e",
         "user_color": "#22c55e",
-        "user_roof_color": "#16a34a",
+        "user_roof_color": "#22c55e",
         "user_color_code": "green",
         "user_category": "Buildings",
         "station": "qares",
@@ -2045,8 +2053,8 @@
         "color_code": "blue",
         "color": "#06b6d4",
         "roof_color": "#06b6d4",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#06b6d4",
+        "user_roof_color": "#06b6d4",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -2092,8 +2100,8 @@
         "color_code": "blue",
         "color": "#1e3a8a",
         "roof_color": "#1e3a8a",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#1e3a8a",
+        "user_roof_color": "#1e3a8a",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -2171,8 +2179,8 @@
         "color_code": "blue",
         "color": "#0891b2",
         "roof_color": "#0891b2",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#0891b2",
+        "user_roof_color": "#0891b2",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -2218,8 +2226,8 @@
         "color_code": "yellow",
         "color": "#f59e0b",
         "roof_color": "#f59e0b",
-        "user_color": "#eab308",
-        "user_roof_color": "#ca8a04",
+        "user_color": "#f59e0b",
+        "user_roof_color": "#f59e0b",
         "user_color_code": "yellow",
         "user_category": "Buildings",
         "station": "qares",
@@ -2265,7 +2273,7 @@
         "color_code": "yellow",
         "color": "#ca8a04",
         "roof_color": "#ca8a04",
-        "user_color": "#eab308",
+        "user_color": "#ca8a04",
         "user_roof_color": "#ca8a04",
         "user_color_code": "yellow",
         "user_category": "Buildings",
@@ -2312,8 +2320,8 @@
         "color_code": "yellow",
         "color": "#facc15",
         "roof_color": "#facc15",
-        "user_color": "#eab308",
-        "user_roof_color": "#ca8a04",
+        "user_color": "#facc15",
+        "user_roof_color": "#facc15",
         "user_color_code": "yellow",
         "user_category": "Buildings",
         "station": "qares",
@@ -2359,8 +2367,8 @@
         "color_code": "yellow",
         "color": "#b45309",
         "roof_color": "#b45309",
-        "user_color": "#eab308",
-        "user_roof_color": "#ca8a04",
+        "user_color": "#b45309",
+        "user_roof_color": "#b45309",
         "user_color_code": "yellow",
         "user_category": "Buildings",
         "station": "qares",
@@ -2406,8 +2414,8 @@
         "color_code": "yellow",
         "color": "#e5a100",
         "roof_color": "#e5a100",
-        "user_color": "#eab308",
-        "user_roof_color": "#ca8a04",
+        "user_color": "#e5a100",
+        "user_roof_color": "#e5a100",
         "user_color_code": "yellow",
         "user_category": "Buildings",
         "station": "qares",
@@ -2453,8 +2461,8 @@
         "color_code": "blue",
         "color": "#6366f1",
         "roof_color": "#6366f1",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#6366f1",
+        "user_roof_color": "#6366f1",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -2500,8 +2508,8 @@
         "color_code": "blue",
         "color": "#0f766e",
         "roof_color": "#0f766e",
-        "user_color": "#3b82f6",
-        "user_roof_color": "#2563eb",
+        "user_color": "#0f766e",
+        "user_roof_color": "#0f766e",
         "user_color_code": "blue",
         "user_category": "Buildings",
         "station": "qares",
@@ -2532,6 +2540,1322 @@
             [
               121.37242970591149,
               13.946730537065747
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "9b34c02f30059aa23675d87a4199fd94",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_653",
+        "name": "Storage Building 2",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37057524824019,
+              13.943867198353104
+            ],
+            [
+              121.3706606391105,
+              13.943835138390227
+            ],
+            [
+              121.37068760594366,
+              13.943913357415099
+            ],
+            [
+              121.37060571738226,
+              13.943945292036844
+            ],
+            [
+              121.37057524824019,
+              13.943867198353104
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "10d6bdfd6b9a54e8d7f346507284709b",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_365",
+        "name": "Storage Building 3",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37068718486239,
+              13.943914542696248
+            ],
+            [
+              121.37070775922291,
+              13.943964560972361
+            ],
+            [
+              121.37056464225722,
+              13.944020390061645
+            ],
+            [
+              121.37054343934741,
+              13.94396799402444
+            ],
+            [
+              121.37068718486239,
+              13.943914542696248
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "e5e53cf63dcc762e2f70299fea5a737a",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_660",
+        "name": "Storage Building 4",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37056463069263,
+              13.944020574216026
+            ],
+            [
+              121.3705434146325,
+              13.943967971080781
+            ],
+            [
+              121.37044224123474,
+              13.944006800792181
+            ],
+            [
+              121.37046605331216,
+              13.944059586337858
+            ],
+            [
+              121.37056463069263,
+              13.944020574216026
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "c46d7d033f7a696efda4cb1c5748242b",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_111",
+        "name": "Trichogramma Rearing Center",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37035887936389,
+              13.944038446985914
+            ],
+            [
+              121.37037873900096,
+              13.944086615060158
+            ],
+            [
+              121.37027879606188,
+              13.944127717664003
+            ],
+            [
+              121.37025883470744,
+              13.944080167048213
+            ],
+            [
+              121.37035887936389,
+              13.944038446985914
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "e4719e1ce8b3a7cf0d4d033c73fc939f",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_809",
+        "name": "Chemical Fertilizer",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.3702466762835,
+              13.943927478381497
+            ],
+            [
+              121.37022726585542,
+              13.943890561341718
+            ],
+            [
+              121.37029592939803,
+              13.94385584010503
+            ],
+            [
+              121.37031605759825,
+              13.94389366482477
+            ],
+            [
+              121.3702466762835,
+              13.943927478381497
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "a08006365f1e4ef63c8ed42411f8f0fd",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_863",
+        "name": "Fertilizer Storage",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37023523083798,
+              13.943886201754111
+            ],
+            [
+              121.37021050079704,
+              13.943841655264663
+            ],
+            [
+              121.37026972926122,
+              13.943809631863957
+            ],
+            [
+              121.37029634339751,
+              13.943855406001035
+            ],
+            [
+              121.37023523083798,
+              13.943886201754111
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "c1263347e43f579811a86c71543bdb52",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_371",
+        "name": "Unknown #3",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37026915934302,
+              13.94380973234719
+            ],
+            [
+              121.37025618011234,
+              13.943787861793908
+            ],
+            [
+              121.37015189799894,
+              13.94384638857153
+            ],
+            [
+              121.37016890417692,
+              13.94387848201329
+            ],
+            [
+              121.37021756558039,
+              13.943854468811978
+            ],
+            [
+              121.3702104071287,
+              13.943841172666055
+            ],
+            [
+              121.37026915934302,
+              13.94380973234719
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "f40f51bad0c01cc41d0ebbd22241a7e6",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_628",
+        "name": "Staff House A",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37016506549224,
+              13.94382746814675
+            ],
+            [
+              121.37009650004921,
+              13.943850592948124
+            ],
+            [
+              121.37008162862236,
+              13.943810964948895
+            ],
+            [
+              121.37004224709489,
+              13.94382034293288
+            ],
+            [
+              121.37002504642476,
+              13.943775286916377
+            ],
+            [
+              121.37006365899128,
+              13.943763147508534
+            ],
+            [
+              121.3700493577744,
+              13.943719868070609
+            ],
+            [
+              121.37012382521516,
+              13.943694905925227
+            ],
+            [
+              121.37016506549224,
+              13.94382746814675
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "dba96985a912fce616cb0c0b561f4b55",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_578",
+        "name": "Staff House B",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.3698750029344,
+              13.943781728324893
+            ],
+            [
+              121.36989015501513,
+              13.943825886210746
+            ],
+            [
+              121.36986689756543,
+              13.943831977643427
+            ],
+            [
+              121.36989178091903,
+              13.943895617109263
+            ],
+            [
+              121.36991859724543,
+              13.943888231991053
+            ],
+            [
+              121.36992782679022,
+              13.943914489099996
+            ],
+            [
+              121.36999246251236,
+              13.9438970650085
+            ],
+            [
+              121.36995275574964,
+              13.943754550852603
+            ],
+            [
+              121.3698750029344,
+              13.943781728324893
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "e0017fb9f7428992bd8512154aac79e6",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_420",
+        "name": "Staff House C",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.36976932442866,
+              13.943810868380439
+            ],
+            [
+              121.36969914947139,
+              13.943830759317436
+            ],
+            [
+              121.36970237037553,
+              13.943840386904924
+            ],
+            [
+              121.36968486193717,
+              13.94384524364854
+            ],
+            [
+              121.36969737244942,
+              13.943887724911136
+            ],
+            [
+              121.36971718467174,
+              13.943882455686165
+            ],
+            [
+              121.36972826409408,
+              13.943908743585979
+            ],
+            [
+              121.36974227513201,
+              13.9439058190265
+            ],
+            [
+              121.36975021278081,
+              13.943930905011044
+            ],
+            [
+              121.36975520861955,
+              13.943947410692369
+            ],
+            [
+              121.36975955823732,
+              13.943946436852894
+            ],
+            [
+              121.3697633946191,
+              13.943955615877357
+            ],
+            [
+              121.3697687800943,
+              13.943954652757686
+            ],
+            [
+              121.36977245621742,
+              13.943964503969879
+            ],
+            [
+              121.36978559332894,
+              13.943960863699367
+            ],
+            [
+              121.36981586104781,
+              13.943952665137374
+            ],
+            [
+              121.36976932442866,
+              13.943810868380439
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "5c87a92e34ed05f6946c51d90e33f3de",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_74",
+        "name": "Staff House D",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.36957187011683,
+              13.94387898839986
+            ],
+            [
+              121.36958061809253,
+              13.943901316496977
+            ],
+            [
+              121.36960508344555,
+              13.943891952955141
+            ],
+            [
+              121.3696391790773,
+              13.944003142217824
+            ],
+            [
+              121.36960501176497,
+              13.944014988781078
+            ],
+            [
+              121.36961189931361,
+              13.944029633423597
+            ],
+            [
+              121.36954971335604,
+              13.944046519023317
+            ],
+            [
+              121.36950009272232,
+              13.9439002101647
+            ],
+            [
+              121.36957187011683,
+              13.94387898839986
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "2564fb6601562bd04282d689216f6554",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_162",
+        "name": "Staff House E",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.36939595125409,
+              13.943928646301472
+            ],
+            [
+              121.36939722717693,
+              13.943932195599459
+            ],
+            [
+              121.36942264012043,
+              13.943926197438344
+            ],
+            [
+              121.36944968835797,
+              13.944003998588158
+            ],
+            [
+              121.36943849993213,
+              13.944009012491122
+            ],
+            [
+              121.36944837409055,
+              13.94403931502248
+            ],
+            [
+              121.3694562074374,
+              13.944063517378524
+            ],
+            [
+              121.36939536495055,
+              13.944082318198468
+            ],
+            [
+              121.36937198915501,
+              13.9440094140339
+            ],
+            [
+              121.36935522447345,
+              13.944015978119182
+            ],
+            [
+              121.36934243357416,
+              13.943978701483871
+            ],
+            [
+              121.36935717793074,
+              13.943973511679047
+            ],
+            [
+              121.36934391204665,
+              13.943945935099492
+            ],
+            [
+              121.36939595125409,
+              13.943928646301472
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "ce4b2e8ecf97d1a68badfb051cd83e6e",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_563",
+        "name": "Staff House F",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.3692607933051,
+              13.944013059201453
+            ],
+            [
+              121.36927601102701,
+              13.944007263884359
+            ],
+            [
+              121.36927386648108,
+              13.944000348236898
+            ],
+            [
+              121.36926700531075,
+              13.944001913093672
+            ],
+            [
+              121.36925524898396,
+              13.943969460788153
+            ],
+            [
+              121.36920773273681,
+              13.943981379055813
+            ],
+            [
+              121.3692100430984,
+              13.9439897706566
+            ],
+            [
+              121.36917683899003,
+              13.943998694952569
+            ],
+            [
+              121.36919108907631,
+              13.944049496590083
+            ],
+            [
+              121.36917047389505,
+              13.944056360449522
+            ],
+            [
+              121.36918607016372,
+              13.944094434941874
+            ],
+            [
+              121.36920497796956,
+              13.944087419974224
+            ],
+            [
+              121.36922811721513,
+              13.944155382554314
+            ],
+            [
+              121.3692982674105,
+              13.944133437425918
+            ],
+            [
+              121.3692607933051,
+              13.944013059201453
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "ba320f5c89e132aa7a8fa6ffc1806307",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_812",
+        "name": "Staff House G",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.36898290697332,
+              13.944190250662473
+            ],
+            [
+              121.36898820865844,
+              13.9442018027474
+            ],
+            [
+              121.36901086175322,
+              13.944194509287428
+            ],
+            [
+              121.36896014446711,
+              13.944068243523859
+            ],
+            [
+              121.36889333630631,
+              13.94409229209215
+            ],
+            [
+              121.3689389895199,
+              13.944205846341163
+            ],
+            [
+              121.36898290697332,
+              13.944190250662473
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "a3e70ed838a734bb5fd74b7e4cb2f71f",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_13",
+        "name": "Unknown Building #2",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37098395922004,
+              13.943721598827764
+            ],
+            [
+              121.37091352706034,
+              13.943746729531696
+            ],
+            [
+              121.37088233192134,
+              13.943660152795246
+            ],
+            [
+              121.37095442512486,
+              13.943636370274035
+            ],
+            [
+              121.37098395922004,
+              13.943721598827764
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "861575390af4348f7abe48b684a87aff",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_540",
+        "name": "Rest House #2",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37099592839348,
+              13.943771232046629
+            ],
+            [
+              121.37098170054321,
+              13.943733312248511
+            ],
+            [
+              121.37101708363497,
+              13.943719682571142
+            ],
+            [
+              121.37103117870964,
+              13.943757895875677
+            ],
+            [
+              121.37099592839348,
+              13.943771232046629
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "7e85c4a886407c7cbc43362051d3e0f2",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_690_2",
+        "name": "Water Tank",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.3713375908992,
+              13.943452121883254
+            ],
+            [
+              121.37129268397007,
+              13.943465088717616
+            ],
+            [
+              121.37128180153826,
+              13.943428612927931
+            ],
+            [
+              121.37132496211507,
+              13.943414112572341
+            ],
+            [
+              121.3713375908992,
+              13.943452121883254
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "8d6ce0402cac0a6fcfa93a55fe8161f6",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_136",
+        "name": "SPIS #1",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37178004722358,
+              13.943473633703434
+            ],
+            [
+              121.37178694486454,
+              13.943401164315574
+            ],
+            [
+              121.3717554567192,
+              13.943398453746653
+            ],
+            [
+              121.37175017727736,
+              13.943473528486436
+            ],
+            [
+              121.37178004722358,
+              13.943473633703434
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "34d8c5ce61c6fe29645b9eda4bf4c282",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_531",
+        "name": "Automated Weather Station",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.36982328109326,
+              13.944953677020095
+            ],
+            [
+              121.36981370920677,
+              13.94493167670494
+            ],
+            [
+              121.36983790307647,
+              13.944921951222327
+            ],
+            [
+              121.36984685824586,
+              13.94494533423196
+            ],
+            [
+              121.36982328109326,
+              13.944953677020095
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "49f7159760661c1d9ec0c658d92be0d6",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_642",
+        "name": "SPIS #2",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37084345494071,
+              13.945512857455157
+            ],
+            [
+              121.37089302896749,
+              13.94551548531011
+            ],
+            [
+              121.37089816698057,
+              13.945441161974301
+            ],
+            [
+              121.37084709482002,
+              13.94543929775213
+            ],
+            [
+              121.37084345494071,
+              13.945512857455157
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "ec2ac3bf2b439211e8f655237b72d845",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "blue",
+        "color": "#3b82f6",
+        "roof_color": "#2563eb",
+        "user_color": "#3b82f6",
+        "user_roof_color": "#2563eb",
+        "user_color_code": "blue",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_715",
+        "name": "SPIS #3",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37190801036564,
+              13.948199946566874
+            ],
+            [
+              121.37198311006358,
+              13.948373252992454
+            ],
+            [
+              121.37186910594352,
+              13.94841183187107
+            ],
+            [
+              121.37179712033753,
+              13.948246936191097
+            ],
+            [
+              121.37190801036564,
+              13.948199946566874
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "64e2eb74e1034d0c5db26d83dc89c4ac",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_964",
+        "name": "Breeder Brooder House",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37245710663598,
+              13.944091509473225
+            ],
+            [
+              121.37248039454056,
+              13.944148892725849
+            ],
+            [
+              121.37268375931899,
+              13.944070100676797
+            ],
+            [
+              121.37266029569804,
+              13.944013582240672
+            ],
+            [
+              121.37245710663598,
+              13.944091509473225
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "8895e855c13ab042f2273c50af606e15",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_332",
+        "name": "Unknown Building #4",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37282805941874,
+              13.944428535283222
+            ],
+            [
+              121.37279014861275,
+              13.944342477936388
+            ],
+            [
+              121.37265543379016,
+              13.944398155275593
+            ],
+            [
+              121.37269486880012,
+              13.944486027943512
+            ],
+            [
+              121.37282805941874,
+              13.944428535283222
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      }
+    },
+    {
+      "id": "ab93a057b5e71dd88441c5c432968070",
+      "type": "Feature",
+      "properties": {
+        "category": "Buildings",
+        "filter_type": "Buildings",
+        "color_code": "red",
+        "color": "#ef4444",
+        "roof_color": "#dc2626",
+        "user_color": "#ef4444",
+        "user_roof_color": "#dc2626",
+        "user_color_code": "red",
+        "user_category": "Buildings",
+        "station": "qares",
+        "id": "qares_facility_7291",
+        "name": "Unknown Building #5",
+        "height": 5,
+        "min_height": 0
+      },
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.37273377418057,
+              13.945230757095715
+            ],
+            [
+              121.3727936340365,
+              13.945200344730893
+            ],
+            [
+              121.37284011095983,
+              13.945296091110905
+            ],
+            [
+              121.37278220123505,
+              13.94532583449049
+            ],
+            [
+              121.37273377418057,
+              13.945230757095715
             ]
           ]
         ],

@@ -276,6 +276,108 @@ export const BUILDING_WAYFINDING_INFO = {
         compactTag: 'Compound Access Gate',
         visualLandmark: 'Eastern perimeter compound entrance and exit barrier along the eastern agricultural service road (near Guard House C).',
         keyServices: 'Eastern Compound Access • Service Vehicle & Machinery Route • Bilateral Access Point'
+    },
+
+    // ── DA-QARES Compound Facilities ─────────────────────────────────────────
+    'qares_facility_366': {
+        compactTag: 'Plant Storage Facility',
+        visualLandmark: 'Single-story utility storage structure with corrugated metal gable roof and concrete masonry walls within the DA-QARES compound.',
+        keyServices: 'Planting material and agricultural input storage.'
+    },
+    'qares_facility_51': {
+        compactTag: 'DA-APCO Quezon Office',
+        visualLandmark: 'Symmetrical administrative office building featuring dark-green granite front finish, left and right covered veranda wings, and dimensional "DA-APCO QUEZON" facade signage.',
+        keyServices: 'Quezon Agricultural Programs Coordinating Office (APCO) coordination and visitor assistance.'
+    },
+    'qares_facility_613': {
+        compactTag: 'Multipurpose Covered Court',
+        visualLandmark: 'Tall open-span steel-truss covered court pavilion with seven column bays, high ridge clearance, and three-line front gable signage.',
+        keyServices: 'Compound assemblies, farmer trainings, community events, and multipurpose covered activities.'
+    },
+    'qares_facility_149': {
+        compactTag: 'Rice Storage Bodega 1',
+        visualLandmark: 'Enclosed concrete grain storage warehouse facing the Multipurpose Covered Court, with corrugated gable roof and wide service doors.',
+        keyServices: 'Palay and rice seed storage and staging.'
+    },
+    'qares_facility_120': {
+        compactTag: 'Rice Storage Bodega 2',
+        visualLandmark: 'Four-bay open-sided machinery and storage shed with a mono-pitch corrugated roof facing the same direction as Rice Storage Bodega 1.',
+        keyServices: 'Agricultural equipment shelter and covered rice post-harvest storage.'
+    },
+    'qares_facility_150': {
+        compactTag: 'Fertilizer Storage 44',
+        visualLandmark: 'Masonry storage building facing the Multipurpose Covered Court with a cantilevered front loading canopy, six-pane ribbon windows, gable parapets, and twin roof exhaust hoods.',
+        keyServices: 'Agricultural fertilizer storage and compound supply staging.'
+    },
+    'qares_facility_715': {
+        compactTag: 'Solar-Powered Irrigation System #3',
+        visualLandmark: 'Open irrigation compound featuring a sky-blue-lined concrete reservoir basin, an elevated dark-green poly water tank on a tapered steel tower, and a four-panel solar PV array.',
+        keyServices: 'Solar-powered water pumping and field irrigation distribution.'
+    },
+    'qares_facility_898': {
+        compactTag: 'QARES Livestock Unit',
+        visualLandmark: 'Multi-wing livestock administrative and operations complex with a three-step recessed reception lobby, pale mint-white side alleyway, adjacent yellow and gray buildings, and a raised concrete plantbox along the east corner.',
+        keyServices: 'Livestock research operations, visitor reception, and animal husbandry coordination.'
+    },
+    'qares_facility_761': {
+        compactTag: 'Livestock Grower House',
+        visualLandmark: 'Road-facing open-sided grower pavilion with a front-right concrete feed room, central aisle with rust-red gate, concrete grower pens, and a split-ridge monitor sage-green roof with weathered eaves.',
+        keyServices: 'Swine and livestock grower housing and feeding management.'
+    },
+    'qares_facility_964': {
+        compactTag: 'Breeder Brooder House',
+        visualLandmark: 'Long rust-brown corrugated gable poultry house directly north of the Grower House, with a covered left concrete walkway, a front-right raw-concrete utility room with dark-green tiled front accent, tiered battery cage racks, and tubular steel breeder pens.',
+        keyServices: 'Poultry breeding, brooding, and flock management.'
+    },
+    'qares_facility_558': {
+        compactTag: 'Chicken Nursery Building A',
+        visualLandmark: 'Elevated raw-concrete poultry nursery with a front sloped ramp, rust-red steel handrails, embossed "NURSERY BLDG. MAY-2013" retaining wall relief, wide open concrete window bays, sage-green split-ridge monitor roof, and a central concrete bridge connecting directly to Building B.',
+        keyServices: 'Native chicken chick brooding and nursery rearing.'
+    },
+    'qares_facility_93': {
+        compactTag: 'Chicken Nursery Building B',
+        visualLandmark: 'Twin elevated raw-concrete poultry nursery connected behind Building A by a central concrete walkway and courtyard railings, with open concrete side bays, sage-green split-ridge monitor roof, and elevated interior cages.',
+        keyServices: 'Native chicken chick brooding and nursery rearing.'
+    },
+    'qares_facility_332': {
+        compactTag: 'Tunnel-Ventilated Livestock Facility',
+        visualLandmark: 'Raw-concrete livestock house directly north of Chicken Nursery A & B featuring a sage-green gable roof with maroon steel cantilever eave brackets, twin aluminum-framed front evaporative cooling pads with blue water piping, wide side window bays, and twin rear louvered exhaust fans.',
+        keyServices: 'Climate-controlled livestock housing and tunnel-ventilation operations.'
+    },
+    'qares_facility_853': {
+        compactTag: 'Farrowing Pens',
+        visualLandmark: 'Elevated open-sided concrete column pavilion with a pale sage-green split-ridge monitor roof, front-right sloped ramp, rust-red tubular steel railings, white DA signboard, interior farrowing crates, and connecting walkways leading north into the Gestating Pen.',
+        keyServices: 'Swine farrowing and sow-piglet care.'
+    },
+    'qares_facility_914': {
+        compactTag: 'Gestating Pen',
+        visualLandmark: 'Sister concrete column pavilion directly north of Farrowing Pens with a medium-green split-ridge monitor roof, front-left corner box exhaust fan, white DA signboard, long rows of individual gestation stalls, and connecting walkways to both Farrowing Pens and Brooder House.',
+        keyServices: 'Swine gestation housing and breeding stock monitoring.'
+    },
+    'qares_facility_927': {
+        compactTag: 'Brooder House',
+        visualLandmark: 'Cream-yellow lower stucco poultry house with wire-mesh upper screens, rolled-up tan curtains, front sloped ramp with rust-red railing, maroon 3-tier interior chick brooder cabinets, and alternating weathered galvanized/rust roof merged seamlessly with the Old Breeding Barn.',
+        keyServices: 'Chick brooding and early-stage poultry rearing.'
+    },
+    'qares_facility_612': {
+        compactTag: 'Old Breeding Barn',
+        visualLandmark: 'Eastern half of the merged Brooder House complex, distinguished by its fresh emerald-green corrugated gable roof with a translucent skylight ridge strip, gray steel trusses, and floor-to-eave wire-mesh poultry breeding pens flanking a central concrete corridor.',
+        keyServices: 'Native poultry breeding flock housing and management.'
+    },
+    'qares_facility_21': {
+        compactTag: 'Pullet House',
+        visualLandmark: 'Road-facing open galvanized-frame poultry pavilion with a pale sage-green gable roof and central gray ridge cap, low concrete perimeter curb, wooden nesting trough, shared fenced courtyard run, white DA signboard, and an adjacent two-tone silver/rust poultry shed inside the north end of the compound.',
+        keyServices: 'Pullet rearing, free-range courtyard run, and poultry development.'
+    },
+    'qares_facility_936': {
+        compactTag: 'QCP Grower Pen',
+        visualLandmark: 'Single-story pale cream stucco building facing the Native Chicken Breeder House, with brown glass jalousie windows, dark-brown paneled entrance door, deep enclosed white soffits, dark-green fascia, and a weathered sea-green/rust asymmetric gable roof.',
+        keyServices: 'Poultry grower housing and support facility.'
+    },
+    'qares_facility_194': {
+        compactTag: 'Native Chicken Breeder House',
+        visualLandmark: 'Wide stepped three-bay poultry house facing the Pullet House, featuring a projecting bright-silver galvanized center gable bay with central corridor and rust-red mesh gate flanked by two low-sloping slate-blue corrugated wing roofs.',
+        keyServices: 'Native chicken breeder flock housing and genetic conservation.'
     }
 };
 

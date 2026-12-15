@@ -8109,6 +8109,326 @@ export const CUSTOM_3D_BUILDINGS = {
 
         stationId: 'qares'
 
+    },
+
+    'qares_facility_366': {
+
+        modelId: 'qares_plant_storage_v1',
+
+        modelUrl: 'models/qares_plant_storage.glb?v=1',
+
+        coords: [121.37115934, 13.94533071],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_51': {
+
+        modelId: 'qares_apco_v1',
+
+        modelUrl: 'models/qares_apco.glb?v=1',
+
+        coords: [121.37158424, 13.94593002],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_613': {
+
+        modelId: 'qares_covered_court_v1',
+
+        modelUrl: 'models/qares_covered_court.glb?v=1',
+
+        coords: [121.37167031, 13.94617933],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_149': {
+
+        modelId: 'qares_rice_bodega_1_v1',
+
+        modelUrl: 'models/qares_rice_bodega_1.glb?v=1',
+
+        coords: [121.37174435, 13.94587712],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_120': {
+
+        modelId: 'qares_rice_bodega_2_v1',
+
+        modelUrl: 'models/qares_rice_bodega_2.glb?v=1',
+
+        coords: [121.37186468, 13.94583305],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_150': {
+
+        modelId: 'qares_fert_storage_44_v1',
+
+        modelUrl: 'models/qares_fert_storage_44.glb?v=1',
+
+        coords: [121.37202981, 13.94601568],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_715': {
+
+        modelId: 'qares_spis_3_v1',
+
+        modelUrl: 'models/qares_spis_3.glb?v=1',
+
+        coords: [121.37188934, 13.94830799],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_898': {
+
+        modelId: 'qares_livestock_unit_v7',
+
+        modelUrl: 'models/qares_livestock_unit.glb?v=7',
+
+        coords: [121.37245238, 13.94380351],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_761': {
+
+        modelId: 'qares_grower_house_v1',
+
+        modelUrl: 'models/qares_grower_house.glb?v=1',
+
+        coords: [121.37252866, 13.94399055],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_964': {
+
+        modelId: 'qares_breeder_brooder_house_v1',
+
+        modelUrl: 'models/qares_breeder_brooder_house.glb?v=1',
+
+        coords: [121.37257039, 13.94408102],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_558': {
+
+        modelId: 'qares_chicken_nursery_a_v2',
+
+        modelUrl: 'models/qares_chicken_nursery_a.glb?v=2',
+
+        coords: [121.37267097, 13.94431510],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_93': {
+
+        modelId: 'qares_chicken_nursery_b_v1',
+
+        modelUrl: 'models/qares_chicken_nursery_b.glb?v=1',
+
+        coords: [121.37278655, 13.94426720],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_332': {
+
+        modelId: 'qares_unknown_building_4_v2',
+
+        modelUrl: 'models/qares_unknown_building_4.glb?v=2',
+
+        coords: [121.37274213, 13.94441380],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_853': {
+
+        modelId: 'qares_farrowing_pens_v1',
+
+        modelUrl: 'models/qares_farrowing_pens.glb?v=1',
+
+        coords: [121.37285985, 13.94464217],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_914': {
+
+        modelId: 'qares_gestating_pen_v1',
+
+        modelUrl: 'models/qares_gestating_pen.glb?v=1',
+
+        coords: [121.37293417, 13.94477748],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_927': {
+
+        modelId: 'qares_brooder_house_v1',
+
+        modelUrl: 'models/qares_brooder_house.glb?v=1',
+
+        coords: [121.37293815, 13.94490968],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_612': {
+
+        modelId: 'qares_old_breeding_barn_v1',
+
+        modelUrl: 'models/qares_old_breeding_barn.glb?v=1',
+
+        coords: [121.37309202, 13.94484345],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_21': {
+
+        modelId: 'qares_pullet_house_v3',
+
+        modelUrl: 'models/qares_pullet_house.glb?v=3',
+
+        coords: [121.37296979, 13.94501097],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_936': {
+
+        modelId: 'qares_qcp_grower_pen_v1',
+
+        modelUrl: 'models/qares_qcp_grower_pen.glb?v=1',
+
+        coords: [121.37314594, 13.94515176],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_194': {
+
+        modelId: 'qares_native_chicken_breeder_v1',
+
+        modelUrl: 'models/qares_native_chicken_breeder.glb?v=1',
+
+        coords: [121.37310613, 13.94503907],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
     }
 
 };

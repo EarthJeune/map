@@ -2662,12 +2662,17 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
 
                 let applyResult = null;
                 if (parsedPayload && Object.keys(parsedPayload).length > 0 && ['stations', 'buildings', 'building_images', 'building_offices', 'agricultural_plots', 'plot_subplots', 'map_geometry'].includes(lockedCr.target_table)) {
+                    let parsedPrevious = null;
+                    try {
+                        parsedPrevious = lockedCr.previous_json ? JSON.parse(lockedCr.previous_json) : null;
+                    } catch (_) { parsedPrevious = null; }
                     applyResult = await applyCrudOperation(txQuery, rootDir, {
                         stationId: lockedCr.station_id,
                         targetTable: lockedCr.target_table,
                         targetId: lockedCr.target_id,
                         action: lockedCr.action,
                         payload: parsedPayload,
+                        previousPayload: parsedPrevious,
                         actorEmail: pubMeta.email
                     });
                     const newVer = await phase1.bumpEntityVersion(txQuery, {

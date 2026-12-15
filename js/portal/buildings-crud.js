@@ -663,7 +663,9 @@ export async function renderBuildingsTab(container) {
                         <button type="button" class="view-switch-btn ${bldgViewMode === 'cards' ? 'active' : ''}" data-bview="cards">Card View</button>
                         <button type="button" class="view-switch-btn ${bldgViewMode === 'table' ? 'active' : ''}" data-bview="table">Table View</button>
                     </div>
-                    <button type="button" class="btn btn-emerald" id="btn-add-new-bldg">${SVG_ICONS.plus} <span>Add Building</span></button>
+                    ${Array.isArray(PortalState.user?.permissions) && PortalState.user.permissions.includes('editors:use_visual')
+                        ? `<button type="button" class="btn btn-emerald" id="btn-add-new-bldg" title="Opens the Building Footprint Editor to trace a new building on the map">${SVG_ICONS.plus} <span>Add Building</span></button>`
+                        : ''}
                 </div>
             </div>
 
@@ -708,7 +710,14 @@ export async function renderBuildingsTab(container) {
         statusFilter = e.target.value;
         renderBuildingsCollection();
     });
-    document.getElementById('btn-add-new-bldg')?.addEventListener('click', () => window.openBuildingModal(null));
+    document.getElementById('btn-add-new-bldg')?.addEventListener('click', () => {
+        if (typeof window.switchTab === 'function') {
+            window.switchTab('editor-draw');
+            showToast('Trace the new building footprint here, then save to automatically add it to Buildings & Photos.', 'info');
+        } else {
+            window.location.href = `/draw.html?station=${encodeURIComponent(PortalState.currentStation || 'lares')}`;
+        }
+    });
 }
 
 

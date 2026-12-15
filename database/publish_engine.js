@@ -138,7 +138,7 @@ async function recordPlotHistory(execQuery, { stationId, plotCode, plotNumber, e
 /**
  * Apply one approved change-request or direct Admin CRUD payload to live MySQL tables.
  */
-async function applyCrudOperation(execQuery, rootDir, { stationId, targetTable, targetId, action = 'UPDATE', payload = {}, actorEmail = 'admin' }) {
+async function applyCrudOperation(execQuery, rootDir, { stationId, targetTable, targetId, action = 'UPDATE', payload = {}, previousPayload = null, actorEmail = 'admin' }) {
     const st = String(stationId || payload.station_id || 'lares').toLowerCase();
     const act = String(action || 'UPDATE').toUpperCase();
     const b = payload || {};
@@ -722,22 +722,34 @@ async function applyCrudOperation(execQuery, rootDir, { stationId, targetTable, 
         ]);
     } else if (targetTable === 'map_geometry') {
         const rootDir = path.resolve(__dirname, '..');
-        const geo = b.geojson && Array.isArray(b.geojson.features) ? b.geojson : null;
+        const nextGeo = b.geojson && Array.isArray(b.geojson.features) ? b.geojson : null;
         const editorType = String(b.editor_type || 'buildings').toLowerCase();
         const relFile = String(b.file_path || '').replace(/^\/+/, '');
-        if (!geo || !relFile || relFile.includes('..')) {
+        if (!nextGeo || !relFile || relFile.includes('..')) {
             throw new Error('Invalid map_geometry publish payload');
         }
         const absFile = path.join(rootDir, relFile);
         const bDir = path.join(rootDir, 'archive', 'backups');
+        let liveGeo = null;
         try {
             if (fs.existsSync(absFile)) {
+                const rawLive = fs.readFileSync(absFile, 'utf8');
+                try { liveGeo = JSON.parse(rawLive); } catch (_) { liveGeo = null; }
                 if (!fs.existsSync(bDir)) fs.mkdirSync(bDir, { recursive: true });
                 const ts = new Date().toISOString().replace(/[:.]/g, '-');
                 const base = path.basename(relFile, path.extname(relFile));
                 fs.copyFileSync(absFile, path.join(bDir, `${base}_backup_${ts}.json`));
             }
         } catch (_) {}
+
+        // 3-way GeoJSON feature merge: apply ONLY added/modified/deleted features from (baseGeo -> nextGeo)
+        // onto the current liveGeo on disk so concurrent Change Requests published in between are NEVER overwritten!
+        const baseGeo = (previousPayload && previousPayload.geojson && Array.isArray(previousPayload.geojson.features))
+            ? previousPayload.geojson
+            : null;
+        const geo = (liveGeo && Array.isArray(liveGeo.features) && baseGeo)
+            ? mergeGeoJsonThreeWay(liveGeo, baseGeo, nextGeo)
+            : nextGeo;
 
         if (editorType === 'buildings') {
             dedupeGeoFeatureIds(geo.features, st);
@@ -1054,11 +1066,86 @@ async function reconcileStationBuildingsGeoJson(execQuery, rootDir) {
     return report;
 }
 
+/**
+ * 3-Way GeoJSON Feature Merge (liveGeo + diff(baseGeo -> nextGeo)).
+ * Prevents concurrent queued Change Requests from overwriting buildings/roads/pills
+ * that were published between the time this request was submitted and published.
+ */
+function getGeoFeatureKey(feat, fallbackIdx) {
+    if (!feat || typeof feat !== 'object') return `__idx_${fallbackIdx}`;
+    const p = feat.properties || {};
+    const id = p.id || feat.id || p.building_code || p.code || p.road_id;
+    if (id !== undefined && id !== null && String(id).trim() !== '') {
+        return `id:${String(id).trim()}`;
+    }
+    try {
+        return `geom:${JSON.stringify(feat.geometry || null)}:${String(p.name || '')}`;
+    } catch (_) {
+        return `__idx_${fallbackIdx}`;
+    }
+}
+
+function mergeGeoJsonThreeWay(liveGeo, baseGeo, nextGeo) {
+    const liveFeatures = Array.isArray(liveGeo?.features) ? liveGeo.features.slice() : [];
+    const baseFeatures = Array.isArray(baseGeo?.features) ? baseGeo.features : [];
+    const nextFeatures = Array.isArray(nextGeo?.features) ? nextGeo.features : [];
+
+    const baseMap = new Map();
+    baseFeatures.forEach((f, i) => baseMap.set(getGeoFeatureKey(f, i), JSON.stringify(f)));
+
+    const nextMap = new Map();
+    const nextObjMap = new Map();
+    nextFeatures.forEach((f, i) => {
+        const k = getGeoFeatureKey(f, i);
+        nextMap.set(k, JSON.stringify(f));
+        nextObjMap.set(k, f);
+    });
+
+    const deletedKeys = new Set();
+    for (const k of baseMap.keys()) {
+        if (!nextMap.has(k)) deletedKeys.add(k);
+    }
+
+    const addedOrModified = new Map();
+    for (const [k, nextStr] of nextMap.entries()) {
+        if (!baseMap.has(k) || baseMap.get(k) !== nextStr) {
+            addedOrModified.set(k, nextObjMap.get(k));
+        }
+    }
+
+    const merged = [];
+    const appliedKeys = new Set();
+    for (let i = 0; i < liveFeatures.length; i++) {
+        const f = liveFeatures[i];
+        const k = getGeoFeatureKey(f, i);
+        if (deletedKeys.has(k)) continue;
+        if (addedOrModified.has(k)) {
+            merged.push(addedOrModified.get(k));
+            appliedKeys.add(k);
+        } else {
+            merged.push(f);
+        }
+    }
+
+    for (const [k, feat] of addedOrModified.entries()) {
+        if (!appliedKeys.has(k)) {
+            merged.push(feat);
+        }
+    }
+
+    return {
+        ...(liveGeo || {}),
+        type: 'FeatureCollection',
+        features: merged
+    };
+}
+
 module.exports = {
     runInTransaction,
     bumpDataVersion,
     recordPlotHistory,
     applyCrudOperation,
+    mergeGeoJsonThreeWay,
     reconcileDiskAssets,
     reconcileStationBuildingsGeoJson,
     dedupeGeoFeatureIds,
