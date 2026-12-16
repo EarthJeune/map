@@ -764,7 +764,8 @@ export function showPlotPanel(zoneId) {
 
     const allZones = [
         ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
-        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : []),
+        ...(typeof window !== 'undefined' && Array.isArray(window.QARES_PLOT_ZONES) ? window.QARES_PLOT_ZONES : [])
     ];
 
     const zone = (typeof zoneId === 'object' && zoneId !== null)
@@ -1719,7 +1720,8 @@ export function restoreDrawerHeroMaster(parentZone) {
     const zoneId = parentZone ? (parentZone.id || parentZone) : (state.selectedBuildingId || (typeof window !== 'undefined' && window.selectedBuildingId));
     const allZones = [
         ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
-        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : []),
+        ...(typeof window !== 'undefined' && Array.isArray(window.QARES_PLOT_ZONES) ? window.QARES_PLOT_ZONES : [])
     ];
     const zone = (parentZone && typeof parentZone === 'object' && parentZone.id)
         ? parentZone

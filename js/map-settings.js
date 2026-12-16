@@ -147,6 +147,9 @@ export function handleLayerToggle(type, isChecked) {
         if (typeof window.updateRARESPlotLayerStyles === 'function') {
             window.updateRARESPlotLayerStyles();
         }
+        if (typeof window.updateQARESPlotLayerStyles === 'function') {
+            window.updateQARESPlotLayerStyles();
+        }
 
     } else if (type === 'boundary') {
         state.boundaryVisible = isChecked;

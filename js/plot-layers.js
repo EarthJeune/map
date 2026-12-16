@@ -742,6 +742,8 @@ export function selectPlotZone(zoneIdOrPlotId) {
     if (!zone) {
         if (typeof window !== 'undefined' && typeof window.selectRARESPlot === 'function' && Array.isArray(window.RARES_PLOT_ZONES) && window.RARES_PLOT_ZONES.some(z => z.id === zoneIdOrPlotId)) {
             window.selectRARESPlot(zoneIdOrPlotId);
+        } else if (typeof window !== 'undefined' && typeof window.selectQARESPlot === 'function' && Array.isArray(window.QARES_PLOT_ZONES) && window.QARES_PLOT_ZONES.some(z => z.id === zoneIdOrPlotId)) {
+            window.selectQARESPlot(zoneIdOrPlotId);
         }
         return;
     }
@@ -1066,6 +1068,9 @@ export function deselectPlotZone() {
 
     if (typeof window !== 'undefined' && typeof window.deselectRARESPlot === 'function') {
         window.deselectRARESPlot(true);
+    }
+    if (typeof window !== 'undefined' && typeof window.deselectQARESPlot === 'function') {
+        window.deselectQARESPlot(true);
     }
 
 }

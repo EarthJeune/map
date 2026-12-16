@@ -70,6 +70,7 @@ export const STATIONS = {
         ],
         kioskCoords: [121.3713315, 13.9432268],
         buildingsFile: 'qares_buildings.json',
+        plotsFile: 'qares_plots.json',
         roadsFile: 'qares_roads.json',
         hasDrone: true
     },

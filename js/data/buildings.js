@@ -8429,6 +8429,102 @@ export const CUSTOM_3D_BUILDINGS = {
 
         stationId: 'qares'
 
+    },
+
+    'qares_facility_2021': {
+
+        modelId: 'qares_chicken_grower_house_v1',
+
+        modelUrl: 'models/qares_chicken_grower_house.glb?v=1',
+
+        coords: [121.37327740, 13.94505225],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_7291': {
+
+        modelId: 'qares_unknown_building_5_v1',
+
+        modelUrl: 'models/qares_unknown_building_5.glb?v=1',
+
+        coords: [121.37278743, 13.94526326],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_513': {
+
+        modelId: 'qares_office_goat_breeding_v1',
+
+        modelUrl: 'models/qares_office_goat_breeding.glb?v=1',
+
+        coords: [121.37256724, 13.94665654],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_124': {
+
+        modelId: 'qares_goat_breeder_house_v1',
+
+        modelUrl: 'models/qares_goat_breeder_house.glb?v=1',
+
+        coords: [121.37246599, 13.94667050],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_685': {
+
+        modelId: 'qares_goat_buck_grower_pens_v1',
+
+        modelUrl: 'models/qares_goat_buck_grower_pens.glb?v=1',
+
+        coords: [121.37233318, 13.94672387],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
+    },
+
+    'qares_facility_598': {
+
+        modelId: 'qares_silage_storage_v1',
+
+        modelUrl: 'models/qares_silage_storage.glb?v=1',
+
+        coords: [121.37222032, 13.94659984],
+
+        rotation: 0.0,
+
+        scale: [1.0, 1.0, 1.0],
+
+        stationId: 'qares'
+
     }
 
 };

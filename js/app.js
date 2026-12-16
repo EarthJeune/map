@@ -1007,6 +1007,10 @@ export function syncDatabaseBootstrap(stationId = 'lares') {
                 if (typeof window.syncRARESPlotsFromDb === 'function') {
                     try { window.syncRARESPlotsFromDb(boot.plots); } catch (e) {}
                 }
+            } else if (activeSt === 'qares' && Array.isArray(boot.plots)) {
+                if (typeof window.syncQARESPlotsFromDb === 'function') {
+                    try { window.syncQARESPlotsFromDb(boot.plots); } catch (e) {}
+                }
             }
 
             if (activeSt === 'lares') {
@@ -1034,7 +1038,8 @@ export function syncDatabaseBootstrap(stationId = 'lares') {
             if (activeId) {
                 const allActivePlotZones = [
                     ...FIELD_COMMODITY_ZONES,
-                    ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+                    ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : []),
+                    ...(typeof window !== 'undefined' && Array.isArray(window.QARES_PLOT_ZONES) ? window.QARES_PLOT_ZONES : [])
                 ];
                 const isPlotSelected = Boolean(window.selectedPlotZoneId && window.selectedPlotZoneId === activeId)
                     || allActivePlotZones.some(z => z.id === activeId);

@@ -378,6 +378,36 @@ export const BUILDING_WAYFINDING_INFO = {
         compactTag: 'Native Chicken Breeder House',
         visualLandmark: 'Wide stepped three-bay poultry house facing the Pullet House, featuring a projecting bright-silver galvanized center gable bay with central corridor and rust-red mesh gate flanked by two low-sloping slate-blue corrugated wing roofs.',
         keyServices: 'Native chicken breeder flock housing and genetic conservation.'
+    },
+    'qares_facility_2021': {
+        compactTag: 'Chicken Grower House',
+        visualLandmark: 'Freshly repaired slate-gray steel-frame wire-mesh poultry house facing the Native Chicken Breeder House, with an elevated concrete plinth, central combo stoop featuring three left steps and a right sloped ramp, twin white DA FY 2026 project signboards on the front mesh, and a wide-eave slate-green gable roof.',
+        keyServices: 'Native chicken grower rearing and flock development.'
+    },
+    'qares_facility_7291': {
+        compactTag: 'New OAP Brooder House (FY 2025–2026)',
+        visualLandmark: 'Modern single-story pale cream stucco building across the road facing the Pullet House, featuring a slate-gray base trim, cantilevered front mono-pitch teal-gray shed roof on white steel brackets, rear parapet wall, wide left wire-mesh ventilation window, center tall gray-framed double mesh doors with transom, and a right brown wood door with high dark-framed glass windows.',
+        keyServices: 'Organic Agriculture Program (OAP) poultry brooding and chick incubation.'
+    },
+    'qares_facility_513': {
+        compactTag: 'Office for Goat Breeding',
+        visualLandmark: 'Compact single-story screened concrete-and-mesh office shed beside the Goat Breeder House and facing the Fertilizer Storage, featuring gray plastered concrete half-walls (taller on the left bay, lower on the right), a mustard-yellow front entrance door in a light-blue steel frame with a concrete entry step, upper welded wire mesh enclosure, inner concrete office booth, and a wide-eave rust-brown corrugated gable roof with a bright silver ridge cap.',
+        keyServices: 'Small ruminant and goat breeding unit operations and record-keeping.'
+    },
+    'qares_facility_124': {
+        compactTag: 'Goat Breeder House',
+        visualLandmark: 'Elevated stilted small-ruminant barn immediately beside the Office for Goat Breeding and facing SSW, featuring an asymmetrical saltbox roof of alternating weathered rust-brown and silver corrugated sheets extending forward over a ground-level veranda on light-blue steel posts, square concrete stilt piers supporting a slatted breeding pen deck with blue half-drum feeding troughs, central wooden access stairs, blue feed drums, and a white DA-RFO 4A project tarpaulin banner on the left gable.',
+        keyServices: 'Breeder goat housing, feeding, and small ruminant genetic stock management.'
+    },
+    'qares_facility_685': {
+        compactTag: 'Goat Buck & Grower Pens (Under Construction)',
+        visualLandmark: 'Newly erected elevated light-gray primed steel-frame goat house under construction directly west of the Goat Breeder House, featuring square concrete pedestal footings, a solid plastered concrete access ramp on the west end rising to the open elevated steel pen deck frame, laddered steel eave box-trusses, and a split-ridge ventilated corrugated green metal monitor roof.',
+        keyServices: 'Upcoming buck and grower goat pen housing facility (currently under construction).'
+    },
+    'qares_facility_598': {
+        compactTag: 'Silage Storage',
+        visualLandmark: 'Two-level open steel-post silage and forage preparation shed facing NNE toward the Goat Buck & Grower Pens, featuring an asymmetrical rust-brown corrugated gable roof with bright silver ridge cap sweeping back over a covered rear bay, an elevated wire-mesh and dark shade-netted storage loft, weathered tan tarpaulin drapes on the east flank, blue plastic silage drums, and a green wheeled forage chopper centered beneath the front bay.',
+        keyServices: 'Forage chopping, silage fermentation drum storage, and livestock feed preparation.'
     }
 };
 

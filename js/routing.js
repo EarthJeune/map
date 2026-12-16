@@ -1882,7 +1882,8 @@ export function computeRouteFromKiosk(buildingId) {
     if (!building) {
         const allZones = [
             ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
-            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : []),
+            ...(typeof window !== 'undefined' && Array.isArray(window.QARES_PLOT_ZONES) ? window.QARES_PLOT_ZONES : [])
         ];
         zone = allZones.find(z => z.id === buildingId) || null;
     }
@@ -1938,7 +1939,8 @@ export function computeRouteFromKiosk(buildingId) {
 
         const allZones = [
             ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
-            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : []),
+            ...(typeof window !== 'undefined' && Array.isArray(window.QARES_PLOT_ZONES) ? window.QARES_PLOT_ZONES : [])
         ];
         const matchedZone = allZones.find(z => z.id === targetBuildingId);
 
@@ -2044,7 +2046,8 @@ export function getDirections() {
     } else {
         const allZones = [
             ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
-            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+            ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : []),
+            ...(typeof window !== 'undefined' && Array.isArray(window.QARES_PLOT_ZONES) ? window.QARES_PLOT_ZONES : [])
         ];
         const zone = allZones.find(z => z.id === targetId);
         if (zone) targetName = zone.name;

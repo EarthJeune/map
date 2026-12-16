@@ -2195,7 +2195,8 @@ export function showPhonePlotDetails(zoneOrId) {
 
     const allZones = [
         ...(typeof FIELD_COMMODITY_ZONES !== 'undefined' ? FIELD_COMMODITY_ZONES : []),
-        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : [])
+        ...(typeof window !== 'undefined' && Array.isArray(window.RARES_PLOT_ZONES) ? window.RARES_PLOT_ZONES : []),
+        ...(typeof window !== 'undefined' && Array.isArray(window.QARES_PLOT_ZONES) ? window.QARES_PLOT_ZONES : [])
     ];
     const zone = (typeof zoneOrId === 'object' && zoneOrId !== null)
 

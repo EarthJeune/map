@@ -516,6 +516,8 @@ export function performStationSwitch(stationId) {
                     'qares-footprints-line',
                     'qares-footprints-3d',
                     'qares-footprints-roofs',
+                    'qares-plots-fill',
+                    'qares-plots-line',
                     'qares-roads-line',
                     'rares-mask-layer',
                     'rares-ortho-layer',
@@ -534,6 +536,8 @@ export function performStationSwitch(stationId) {
                 });
                 removeRARESPlotMarkers();
                 deselectRARESPlot(true);
+                removeQARESPlotMarkers();
+                deselectQARESPlot(true);
 
                 // MOUNT LARES DATA
                 state.roadGraph = state.laresRoadGraph || window.roadGraph;
@@ -682,6 +686,8 @@ export function performStationSwitch(stationId) {
                 if (typeof window.deselectPlotZone === 'function') window.deselectPlotZone();
                 removeRARESPlotMarkers();
                 deselectRARESPlot(true);
+                removeQARESPlotMarkers();
+                deselectQARESPlot(true);
 
                 if (state.qaresRoadGraph) {
                     state.roadGraph = state.qaresRoadGraph;
@@ -745,6 +751,8 @@ export function performStationSwitch(stationId) {
                     'qares-footprints-line',
                     'qares-footprints-3d',
                     'qares-footprints-roofs',
+                    'qares-plots-fill',
+                    'qares-plots-line',
                     'qares-roads-line'
                 ];
                 hideLayers.forEach(id => {
@@ -754,6 +762,8 @@ export function performStationSwitch(stationId) {
                 });
                 if (typeof window.removePlotMarkers === 'function') window.removePlotMarkers();
                 if (typeof window.deselectPlotZone === 'function') window.deselectPlotZone();
+                removeQARESPlotMarkers();
+                deselectQARESPlot(true);
 
                 renderStationCategoryBar('rares');
                 renderRARESDirectory();
@@ -1406,17 +1416,27 @@ export function loadQARESData() {
     if (qaresBuildingsBaseline) {
         applyQARESFootprints(qaresBuildingsBaseline);
     }
+    if (qaresPlotsBaseline) {
+        mountQARESPlotLayers(qaresPlotsBaseline);
+    }
 
-        // 4. Fetch QARES Buildings GeoJSON (ensures fresh data)
-    fetch('qares_buildings.json?v=' + Date.now())
-        .then(r => r.json())
-        .then(data => {
-            applyQARESFootprints(data);
+    // 4. Fetch QARES Buildings & Agricultural Plots GeoJSON (ensures fresh data; plots stay empty for guests)
+    Promise.all([
+        fetch('qares_buildings.json?v=' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('qares_plots.json?v=' + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)
+    ])
+        .then(([data, plotsRaw]) => {
+            if (data) applyQARESFootprints(data);
+            if (plotsRaw && Array.isArray(plotsRaw.features)) {
+                const { geojson: enrichedPlots } = buildQaresPlotZones(plotsRaw, null);
+                mountQARESPlotLayers(enrichedPlots);
+                if (data) renderQARESDirectory(data, activeQARESCategory);
+            }
             if (typeof window.syncDatabaseBootstrap === 'function') {
                 window.syncDatabaseBootstrap('qares');
             }
         })
-        .catch(e => console.log('Notice: Could not load QARES buildings.', e));
+        .catch(e => console.log('Notice: Could not load QARES buildings/plots.', e));
 
     // 3. Fetch QARES Roads GeoJSON & Build Pathfinding Graph (only if not yet cached)
     if (state.qaresRoadGraph) {
@@ -2045,6 +2065,497 @@ export function syncRARESPlotsFromDb(dbPlots) {
     }
 }
 
+// =========================================================================
+// DA-QARES Agricultural Plots (Polygons, Markers, Directory & DB Sync)
+// =========================================================================
+let qaresPlotsBaseline = null;
+let qaresPlotZones = [];
+let qaresPlotMarkers = [];
+let selectedQaresPlotId = null;
+let hoveredQaresPlotId = null;
+let qaresPlotEventsBound = false;
+
+export function buildQaresPlotZones(geojson, dbPlots = null) {
+    const rawFeatures = (geojson && Array.isArray(geojson.features)) ? geojson.features : [];
+    const dbByCode = new Map();
+    if (Array.isArray(dbPlots)) {
+        dbPlots.forEach(p => {
+            if (p && p.plot_code) dbByCode.set(p.plot_code, p);
+        });
+    }
+
+    const enrichedFeatures = [];
+    const zones = [];
+    const seenIds = new Set();
+
+    const pushZoneFromFeature = (feat, dbPlot) => {
+        const props = { ...(feat.properties || {}) };
+        const id = props.id || feat.id || (dbPlot && dbPlot.plot_code);
+        if (!id || seenIds.has(id)) return;
+        seenIds.add(id);
+
+        const dbGeom = dbPlot ? parseRaresPlotGeometry(dbPlot.polygon_geojson) : null;
+        const geom = dbGeom || parseRaresPlotGeometry(feat.geometry);
+        if (!geom) return;
+
+        const name = (dbPlot && dbPlot.zone_name) || props.name || id;
+        const rawCategory = (dbPlot && dbPlot.category) || props.category || 'Trial Sites';
+        const visual = getRaresPlotVisualMeta(rawCategory, name);
+        const dbColor = dbPlot && dbPlot.color && dbPlot.color.toLowerCase() !== '#22c55e' ? dbPlot.color : '';
+        const dbIcon = dbPlot && dbPlot.icon && dbPlot.icon !== '🌱' ? dbPlot.icon : '';
+        const color = dbColor || props.color || visual.color;
+        const icon = dbIcon || props.icon || visual.icon;
+        const plotNum = props.plot_number ?? (dbPlot && dbPlot.plot_number ? Number(String(dbPlot.plot_number).replace(/[^0-9]/g, '')) || null : null);
+        const plotRange = (dbPlot && dbPlot.plot_number)
+            ? (String(dbPlot.plot_number).toLowerCase().startsWith('plot') ? String(dbPlot.plot_number) : `Plot ${dbPlot.plot_number}`)
+            : (plotNum ? `Plot ${plotNum}` : 'Plot');
+        const dbCenter = (dbPlot && dbPlot.center_lng && dbPlot.center_lat)
+            ? [Number(dbPlot.center_lng), Number(dbPlot.center_lat)]
+            : null;
+        const { ring, center, areaSqmNum } = computeRaresPlotRingAndCenter(geom, dbCenter);
+        const resolvedAreaSqm = (Number(props.area_sqm) > 0)
+            ? Number(props.area_sqm)
+            : (dbPlot && Number(dbPlot.area_hectares) > 0 ? Math.round(Number(dbPlot.area_hectares) * 10000) : areaSqmNum);
+        const areaText = formatRaresPlotArea(resolvedAreaSqm);
+        const facilityStatus = normalizeFacilityStatus((dbPlot && dbPlot.facility_status) || props.facility_status || 'Existing');
+        const rawDesc = (dbPlot && dbPlot.description && String(dbPlot.description).trim())
+            ? String(dbPlot.description).trim()
+            : `DA-QARES field plot area: ${name} (${plotRange}${areaText ? ` • ${areaText}` : ''}).`;
+
+        const zoneObj = {
+            id,
+            name,
+            shortName: props.short_name || name,
+            plotRange,
+            plotNumber: plotNum,
+            plotCount: 1,
+            plotsList: plotNum ? [plotNum] : [],
+            subPlots: (dbPlot && Array.isArray(dbPlot.subPlots)) ? dbPlot.subPlots : [],
+            category: visual.category,
+            rawCategory,
+            icon,
+            color,
+            description: rawDesc,
+            areaSqm: areaText,
+            areaSqmNum: resolvedAreaSqm,
+            image: (dbPlot && dbPlot.image_webp_url) || props.image || '',
+            coords: center,
+            centerCoords: center,
+            groupPolygon: ring,
+            station: 'qares',
+            facility_status: facilityStatus,
+            currentCrop: (dbPlot && dbPlot.current_crop) || null,
+            treeCount: dbPlot ? dbPlot.tree_or_plant_count : null,
+            croppingCycle: (dbPlot && dbPlot.cropping_cycle) || null,
+            cycleMonths: (dbPlot && dbPlot.cycle_months) || null,
+            areaHectares: (dbPlot && dbPlot.area_hectares) || (resolvedAreaSqm > 0 ? Number((resolvedAreaSqm / 10000).toFixed(4)) : null),
+            soilType: (dbPlot && dbPlot.soil_type) || null,
+            status: (dbPlot && dbPlot.status) || 'Active'
+        };
+
+        zones.push(zoneObj);
+        enrichedFeatures.push({
+            type: 'Feature',
+            id,
+            properties: {
+                ...props,
+                id,
+                name,
+                category: rawCategory,
+                color,
+                facility_status: facilityStatus
+            },
+            geometry: geom
+        });
+    };
+
+    rawFeatures.forEach(f => {
+        const fid = (f.properties && f.properties.id) || f.id;
+        pushZoneFromFeature(f, dbByCode.get(fid) || null);
+    });
+
+    if (Array.isArray(dbPlots)) {
+        dbPlots.forEach(dbPlot => {
+            if (!dbPlot || !dbPlot.plot_code || seenIds.has(dbPlot.plot_code)) return;
+            const dbGeom = parseRaresPlotGeometry(dbPlot.polygon_geojson);
+            if (!dbGeom) return;
+            pushZoneFromFeature({
+                type: 'Feature',
+                id: dbPlot.plot_code,
+                properties: { id: dbPlot.plot_code, name: dbPlot.zone_name, category: dbPlot.category, station: 'qares' },
+                geometry: dbGeom
+            }, dbPlot);
+        });
+    }
+
+    zones.sort((a, b) => (a.plotNumber || 999) - (b.plotNumber || 999));
+
+    const enrichedGeoJson = {
+        type: 'FeatureCollection',
+        station: 'qares',
+        name: 'DA-QARES Agricultural Plots',
+        features: enrichedFeatures
+    };
+
+    qaresPlotsBaseline = enrichedGeoJson;
+    qaresPlotZones = zones;
+    if (typeof window !== 'undefined') {
+        window.QARES_PLOT_ZONES = zones;
+        window.qaresPlotsBaseline = enrichedGeoJson;
+    }
+    return { geojson: enrichedGeoJson, zones };
+}
+
+export function updateQARESPlotLayerStyles() {
+    if (!map) return;
+    const isVisible = (state.plotsVisible === true);
+    const isQares = (state.currentStationId === 'qares');
+
+    if (map.getLayer('qares-plots-fill')) {
+        try {
+            map.setLayoutProperty('qares-plots-fill', 'visibility', isQares ? 'visible' : 'none');
+            map.setPaintProperty('qares-plots-fill', 'fill-opacity', [
+                'case',
+                ['boolean', ['feature-state', 'selected'], false], 0.35,
+                ['boolean', ['feature-state', 'hover'], false], 0.25,
+                isVisible ? 0.18 : 0.001
+            ]);
+        } catch (e) {}
+    }
+    if (map.getLayer('qares-plots-line')) {
+        try {
+            map.setLayoutProperty('qares-plots-line', 'visibility', isQares ? 'visible' : 'none');
+            map.setPaintProperty('qares-plots-line', 'line-width', [
+                'case',
+                ['boolean', ['feature-state', 'selected'], false], 3.8,
+                ['boolean', ['feature-state', 'hover'], false], 2.8,
+                isVisible ? 1.8 : 0.0
+            ]);
+            map.setPaintProperty('qares-plots-line', 'line-opacity', [
+                'case',
+                ['boolean', ['feature-state', 'selected'], false], 0.95,
+                ['boolean', ['feature-state', 'hover'], false], 0.95,
+                isVisible ? 0.95 : 0.0
+            ]);
+        } catch (e) {}
+    }
+}
+
+function setQaresPlotHover(plotId) {
+    if (!map || !map.getSource('qares-plots-source')) return;
+    if (hoveredQaresPlotId === plotId) return;
+    if (hoveredQaresPlotId && hoveredQaresPlotId !== selectedQaresPlotId) {
+        try { map.setFeatureState({ source: 'qares-plots-source', id: hoveredQaresPlotId }, { hover: false }); } catch (_) {}
+    }
+    hoveredQaresPlotId = plotId;
+    if (plotId && plotId !== selectedQaresPlotId) {
+        try { map.setFeatureState({ source: 'qares-plots-source', id: plotId }, { hover: true }); } catch (_) {}
+    }
+}
+
+function clearQaresPlotHover(plotId) {
+    if (!map || !map.getSource('qares-plots-source')) return;
+    if (!plotId || hoveredQaresPlotId === plotId) {
+        if (hoveredQaresPlotId && hoveredQaresPlotId !== selectedQaresPlotId) {
+            try { map.setFeatureState({ source: 'qares-plots-source', id: hoveredQaresPlotId }, { hover: false }); } catch (_) {}
+        }
+        hoveredQaresPlotId = null;
+    }
+}
+
+export function removeQARESPlotMarkers() {
+    qaresPlotMarkers.forEach(m => { try { m.remove(); } catch (_) {} });
+    qaresPlotMarkers = [];
+}
+
+export function createQARESPlotMarkers() {
+    removeQARESPlotMarkers();
+    if (!map || state.currentStationId !== 'qares') return;
+
+    const isClose = map.getZoom() >= 17.8;
+    const isCompactMode = (state.labelDisplayMode === 'compact') || (typeof document !== 'undefined' && document.body.classList.contains('label-mode-compact'));
+    const isCollapsed = isCompactMode || !isClose;
+    const markersShouldShow = (state.markersVisible !== false);
+
+    qaresPlotZones
+        .filter(zone => isFacilityStatusVisible(zone.facility_status || 'Existing'))
+        .forEach(zone => {
+            const markerCoord = zone.centerCoords || zone.coords;
+            if (!isValidLngLatCoord(markerCoord)) return;
+
+            const el = document.createElement('div');
+            el.className = 'plot-map-marker qares-plot-marker' + (isCollapsed ? ' collapsed' : '') + (selectedQaresPlotId === zone.id ? ' active' : '');
+            el.dataset.zoneId = zone.id;
+            el.style.display = markersShouldShow ? '' : 'none';
+
+            const subtitle = zone.areaSqm ? `${zone.plotRange} • ${zone.areaSqm}` : zone.plotRange;
+            const statusBadgeHtml = renderFacilityStatusBadgeHtml(zone.facility_status, 'marker');
+
+            el.innerHTML = `
+                <div class="plot-marker-badge" style="background: ${zone.color};">
+                    <span>${zone.icon}</span>
+                </div>
+                <div class="plot-marker-info">
+                    <span class="plot-marker-name">${zone.shortName || zone.name}</span>
+                    <span class="plot-marker-range">${subtitle}</span>
+                    ${statusBadgeHtml ? `<div class="bldg-marker-status-wrap">${statusBadgeHtml}</div>` : ''}
+                </div>
+            `;
+
+            el.addEventListener('mouseenter', () => setQaresPlotHover(zone.id));
+            el.addEventListener('mouseleave', () => clearQaresPlotHover(zone.id));
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectQARESPlot(zone.id);
+            });
+
+            try {
+                const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
+                    .setLngLat(markerCoord)
+                    .addTo(map);
+                qaresPlotMarkers.push(marker);
+            } catch (err) {
+                console.warn('[QARES] Skipped invalid plot marker coord:', zone.id, markerCoord, err);
+            }
+        });
+}
+
+export function deselectQARESPlot(skipLaresCascade = false) {
+    selectedQaresPlotId = null;
+    hoveredQaresPlotId = null;
+    if (typeof window !== 'undefined' && window.selectedPlotZoneId && String(window.selectedPlotZoneId).startsWith('qares_plot_')) {
+        window.selectedPlotZoneId = null;
+    }
+    if (map && map.getSource('qares-plots-source')) {
+        try { map.removeFeatureState({ source: 'qares-plots-source' }); } catch (_) {}
+    }
+    document.querySelectorAll('.qares-plot-marker').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.dir-item[data-plot-id], .phone-dir-item[data-plot-id]').forEach(el => el.classList.remove('active'));
+    if (!skipLaresCascade && typeof window !== 'undefined' && typeof window.deselectPlotZone === 'function') {
+        // Safe no-op: deselectPlotZone passes skipLaresCascade = true
+    }
+}
+
+export function selectQARESPlot(plotId) {
+    const zone = qaresPlotZones.find(z => z.id === plotId);
+    if (!zone) return;
+
+    selectedQaresPlotId = zone.id;
+    hoveredQaresPlotId = null;
+    state.isIntroAnimating = false;
+    state.selectedBuildingId = zone.id;
+    state.activeSearchedOffice = '';
+    if (typeof window !== 'undefined') {
+        window.selectedBuildingId = zone.id;
+        window.selectedPlotZoneId = zone.id;
+    }
+
+    if (typeof window.stopOrbit === 'function') window.stopOrbit();
+    if (typeof window.stopIdleRotation === 'function') window.stopIdleRotation();
+    if (typeof window.resetIdle === 'function') window.resetIdle();
+    if (typeof window.clearRoute === 'function') window.clearRoute();
+
+    document.querySelectorAll('.bldg-map-marker').forEach(el => {
+        el.classList.remove('active', 'decluttered-dim', 'decluttered-hide', 'decluttered-highlight', 'decluttered-dest');
+    });
+    document.querySelectorAll('.dir-item, .phone-dir-item').forEach(el => el.classList.remove('active'));
+    const activeDirItem = document.querySelector(`.dir-item[data-plot-id="${zone.id}"]`);
+    if (activeDirItem) {
+        activeDirItem.classList.add('active');
+        activeDirItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    if (map && map.getSource('qares-plots-source')) {
+        try { map.removeFeatureState({ source: 'qares-plots-source' }); } catch (_) {}
+        try { map.setFeatureState({ source: 'qares-plots-source', id: zone.id }, { selected: true, hover: false }); } catch (_) {}
+    }
+
+    document.querySelectorAll('.plot-map-marker').forEach(el => {
+        el.classList.toggle('active', el.dataset.zoneId === zone.id);
+    });
+
+    if (map) {
+        const isPhone = (typeof window.isPhoneMode === 'function') ? window.isPhoneMode() : (window.innerWidth <= 768);
+        const isPortraitKiosk = (typeof document !== 'undefined' && document.body.classList.contains('kiosk-portrait')) ||
+            ((typeof window !== 'undefined') && window.innerHeight > window.innerWidth && !isPhone);
+        const pad = isPortraitKiosk
+            ? { top: 90, bottom: Math.round((typeof window !== 'undefined' ? window.innerHeight : 1000) * 0.46), left: 24, right: 24 }
+            : (isPhone
+                ? { top: 70, bottom: 250, left: 16, right: 16 }
+                : { top: 70, bottom: 70, left: 390, right: 410 }
+            );
+
+        let didFitBounds = false;
+        if (typeof turf !== 'undefined' && zone.groupPolygon && zone.groupPolygon.length >= 3) {
+            try {
+                const bbox = turf.bbox(turf.polygon([zone.groupPolygon]));
+                if (bbox && bbox.length === 4 && !bbox.some(isNaN)) {
+                    map.fitBounds(bbox, {
+                        padding: pad,
+                        pitch: isPhone ? 35 : 45,
+                        bearing: map.getBearing() || 0,
+                        maxZoom: 18.8,
+                        duration: 1100,
+                        essential: true
+                    });
+                    didFitBounds = true;
+                }
+            } catch (_) {}
+        }
+        if (!didFitBounds && zone.centerCoords) {
+            map.flyTo({
+                center: zone.centerCoords,
+                zoom: isPhone ? 17.8 : 18.4,
+                pitch: isPhone ? 35 : 45,
+                padding: pad,
+                duration: 1100,
+                essential: true
+            });
+        }
+    }
+
+    const isPhone = (typeof window.isPhoneMode === 'function') ? window.isPhoneMode() : (window.innerWidth <= 768);
+    if (isPhone && typeof window.showPhonePlotDetails === 'function') {
+        window.showPhonePlotDetails(zone);
+        if (typeof window.setPhoneSheetSnap === 'function') window.setPhoneSheetSnap('half');
+    } else if (typeof window.showPlotPanel === 'function') {
+        window.showPlotPanel(zone);
+    }
+}
+
+function bindQARESPlotEvents() {
+    if (!map || qaresPlotEventsBound) return;
+    if (!map.getLayer('qares-plots-fill')) return;
+    qaresPlotEventsBound = true;
+
+    map.on('mousemove', 'qares-plots-fill', (e) => {
+        if (state.currentStationId !== 'qares') return;
+        if (e.features && e.features.length > 0) {
+            map.getCanvas().style.cursor = 'pointer';
+            const pid = e.features[0].id || e.features[0].properties?.id;
+            setQaresPlotHover(pid);
+        }
+    });
+
+    map.on('mouseleave', 'qares-plots-fill', () => {
+        map.getCanvas().style.cursor = '';
+        clearQaresPlotHover();
+    });
+
+    map.on('movestart', (e) => {
+        if (e && e.originalEvent && state.currentStationId === 'qares') {
+            clearQaresPlotHover();
+        }
+    });
+
+    map.on('click', 'qares-plots-fill', (e) => {
+        if (state.currentStationId !== 'qares') return;
+        if (!e.features || !e.features[0]) return;
+        const bldgHits = map.getLayer('qares-footprints-3d')
+            ? map.queryRenderedFeatures(e.point, { layers: ['qares-footprints-3d'] })
+            : [];
+        if (bldgHits && bldgHits.length > 0) return;
+        const pid = e.features[0].id || e.features[0].properties?.id;
+        if (pid) selectQARESPlot(pid);
+    });
+}
+
+function mountQARESPlotLayers(geojson, beforeId) {
+    if (!map || !geojson) return;
+    const isVisible = (state.plotsVisible === true);
+    const isQares = (state.currentStationId === 'qares');
+    const layerVis = isQares ? 'visible' : 'none';
+
+    if (!map.getSource('qares-plots-source')) {
+        map.addSource('qares-plots-source', {
+            type: 'geojson',
+            data: geojson,
+            promoteId: 'id'
+        });
+    } else {
+        try { map.getSource('qares-plots-source').setData(geojson); } catch (_) {}
+    }
+
+    if (!map.getLayer('qares-plots-fill') && map.getSource('qares-plots-source')) {
+        map.addLayer({
+            id: 'qares-plots-fill',
+            type: 'fill',
+            source: 'qares-plots-source',
+            slot: 'middle',
+            layout: { 'visibility': layerVis },
+            paint: {
+                'fill-color': ['coalesce', ['get', 'color'], '#10b981'],
+                'fill-opacity': [
+                    'case',
+                    ['boolean', ['feature-state', 'selected'], false], 0.35,
+                    ['boolean', ['feature-state', 'hover'], false], 0.25,
+                    isVisible ? 0.18 : 0.001
+                ]
+            }
+        }, beforeId);
+    }
+
+    if (!map.getLayer('qares-plots-line') && map.getSource('qares-plots-source')) {
+        map.addLayer({
+            id: 'qares-plots-line',
+            type: 'line',
+            source: 'qares-plots-source',
+            slot: 'middle',
+            layout: { 'visibility': layerVis },
+            paint: {
+                'line-color': ['coalesce', ['get', 'color'], '#10b981'],
+                'line-width': [
+                    'case',
+                    ['boolean', ['feature-state', 'selected'], false], 3.8,
+                    ['boolean', ['feature-state', 'hover'], false], 2.8,
+                    isVisible ? 1.8 : 0.0
+                ],
+                'line-opacity': [
+                    'case',
+                    ['boolean', ['feature-state', 'selected'], false], 0.95,
+                    ['boolean', ['feature-state', 'hover'], false], 0.95,
+                    isVisible ? 0.95 : 0.0
+                ]
+            }
+        }, beforeId);
+    }
+
+    updateQARESPlotLayerStyles();
+    bindQARESPlotEvents();
+    if (isQares) {
+        createQARESPlotMarkers();
+        if (selectedQaresPlotId) {
+            try { map.setFeatureState({ source: 'qares-plots-source', id: selectedQaresPlotId }, { selected: true, hover: false }); } catch (_) {}
+        }
+    }
+}
+
+export function syncQARESPlotsFromDb(dbPlots) {
+    if (!Array.isArray(dbPlots)) return;
+    if (!qaresPlotsBaseline) {
+        fetch('qares_plots.json?v=' + Date.now())
+            .then(r => r.ok ? r.json() : null)
+            .then(raw => {
+                const { geojson } = buildQaresPlotZones(raw || { type: 'FeatureCollection', features: [] }, dbPlots);
+                if (state.currentStationId === 'qares') {
+                    mountQARESPlotLayers(geojson);
+                    if (qaresBuildingsBaseline) renderQARESDirectory(qaresBuildingsBaseline, activeQARESCategory);
+                }
+            })
+            .catch(() => {});
+        return;
+    }
+    const { geojson } = buildQaresPlotZones(qaresPlotsBaseline, dbPlots);
+    if (map && map.getSource('qares-plots-source')) {
+        try { map.getSource('qares-plots-source').setData(geojson); } catch (_) {}
+    }
+    if (state.currentStationId === 'qares') {
+        updateQARESPlotLayerStyles();
+        createQARESPlotMarkers();
+        if (qaresBuildingsBaseline) renderQARESDirectory(qaresBuildingsBaseline, activeQARESCategory);
+    }
+}
+
 // Helper: Contextual Functional Subtitle for RARES Facilities (matching LARES & QARES format)
 function getRARESSubtitle(name, desc) {
     if (desc && desc.trim()) return desc;
@@ -2446,7 +2957,7 @@ export function loadRARESData() {
     const bndShadowVis = (!isMapbox && state.boundaryVisible !== false) ? 'visible' : 'none';
 
     // 0. Ensure structural QARES and LARES layers are turned OFF
-    ['lares-3d-models-layer', 'lares-3d-models-transparent', 'qares-3d-models-layer', 'qares-3d-models-transparent', 'qares-footprints-3d', 'qares-footprints-roofs', 'qares-boundary-fill', 'qares-boundary-line', 'qares-boundary-glow', 'qares-boundary-casing', 'qares-railway-ballast', 'qares-railway-sleepers', 'qares-railway-rail-left', 'qares-railway-rail-right', 'qares-mask-layer', 'qares-ortho-layer'].forEach(id => {
+    ['lares-3d-models-layer', 'lares-3d-models-transparent', 'qares-3d-models-layer', 'qares-3d-models-transparent', 'qares-footprints-3d', 'qares-footprints-roofs', 'qares-plots-fill', 'qares-plots-line', 'qares-boundary-fill', 'qares-boundary-line', 'qares-boundary-glow', 'qares-boundary-casing', 'qares-railway-ballast', 'qares-railway-sleepers', 'qares-railway-rail-left', 'qares-railway-rail-right', 'qares-mask-layer', 'qares-ortho-layer'].forEach(id => {
         if (map.getLayer(id)) {
             try { map.setLayoutProperty(id, 'visibility', 'none'); } catch (e) { }
         }
@@ -2888,11 +3399,11 @@ const QARES_SEARCH_ALIASES = {
 };
 
 export function filterQARESSearch(query = '') {
-    if (!qaresBuildingsBaseline) return;
+    if (!qaresBuildingsBaseline && qaresPlotZones.length === 0) return;
     const q = query.trim().toLowerCase();
     const filtered = {
-        ...qaresBuildingsBaseline,
-        features: (qaresBuildingsBaseline.features || []).filter(f => {
+        ...(qaresBuildingsBaseline || { type: 'FeatureCollection', features: [] }),
+        features: ((qaresBuildingsBaseline && qaresBuildingsBaseline.features) || []).filter(f => {
             const p = f.properties || {};
             const name = (p.name || '').toLowerCase();
             const id = (p.id || '').toLowerCase();
@@ -2905,7 +3416,14 @@ export function filterQARESSearch(query = '') {
             return matchesText && matchesCat;
         })
     };
-    renderQARESDirectory(filtered, activeQARESCategory, true);
+    const filteredPlots = qaresPlotZones.filter(z => {
+        const name = (z.name || '').toLowerCase();
+        const cat = (z.rawCategory || z.category || '').toLowerCase();
+        const range = (z.plotRange || '').toLowerCase();
+        const crop = (z.currentCrop || '').toLowerCase();
+        return !q || name.includes(q) || cat.includes(q) || range.includes(q) || crop.includes(q);
+    });
+    renderQARESDirectory(filtered, activeQARESCategory, true, filteredPlots);
 }
 
 // Helper: Contextual Functional Subtitle for QARES Facilities (matching LARES format)
@@ -2927,9 +3445,9 @@ function getQARESSubtitle(name, desc) {
     return 'QARES Agricultural Facility';
 }
 
-export function renderQARESDirectory(data, filterCat = 'Buildings', isPreFiltered = false) {
-    if (!isPreFiltered) qaresBuildingsBaseline = data;
-    if (typeof window !== 'undefined') window.qaresBuildingsBaseline = data;
+export function renderQARESDirectory(data, filterCat = 'Buildings', isPreFiltered = false, customPlotList = null) {
+    if (!isPreFiltered && data) qaresBuildingsBaseline = data;
+    if (typeof window !== 'undefined' && data) window.qaresBuildingsBaseline = data;
 
     const dirEl = document.getElementById('directory');
     const phoneDirEl = document.getElementById('phone-directory-list');
@@ -2945,7 +3463,7 @@ export function renderQARESDirectory(data, filterCat = 'Buildings', isPreFiltere
         brown: { name: 'Brown', hex: '#b45309', bg: 'rgba(180, 83, 9, 0.22)', border: 'rgba(180, 83, 9, 0.45)' }
     };
 
-    const allFeatures = data.features || [];
+    const allFeatures = (data && data.features) ? data.features : [];
     // Retain Buildings part in QARES directory list + Filter by Facility Status & Type
     const features = (isPreFiltered ? allFeatures : allFeatures.filter(f => {
         if (filterCat === 'all') return true;
@@ -2956,6 +3474,12 @@ export function renderQARESDirectory(data, filterCat = 'Buildings', isPreFiltere
         matchesStationTypeFilter(f.properties?.category, f.properties?.name)
     );
 
+    const plotsSource = Array.isArray(customPlotList) ? customPlotList : qaresPlotZones;
+    const plots = plotsSource.filter(z =>
+        isFacilityStatusVisible(z.facility_status || 'Existing') &&
+        matchesStationTypeFilter(z.category || z.rawCategory || 'trial_sites', z.name)
+    );
+
     if (dirEl) {
         const headerTitle = isPreFiltered ? `QARES SEARCH (${features.length})` : `QARES BUILDINGS (${features.length})`;
         let html = `<div class="dir-section-header" style="padding: 12px 16px 8px; font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px; display:flex; justify-content:space-between; align-items:center;">
@@ -2963,7 +3487,7 @@ export function renderQARESDirectory(data, filterCat = 'Buildings', isPreFiltere
             <span style="font-size:10px; color:#38bdf8; font-weight:600;">Tiaong, Quezon</span>
         </div>`;
 
-        if (features.length === 0) {
+        if (features.length === 0 && plots.length === 0) {
             html += `<div style="padding: 36px 16px; text-align: center; color: #94a3b8; font-size: 13px; line-height: 1.5;">
                 <div style="margin-bottom: 8px;">${lucideIcon('folder-open', 28)}</div>
                 No facilities found.
@@ -3005,13 +3529,38 @@ export function renderQARESDirectory(data, filterCat = 'Buildings', isPreFiltere
                     </div>
                 `;
             });
+            if (plots.length > 0) {
+                html += `<div class="dir-section-header" style="padding: 14px 16px 8px; font-size: 11px; font-weight: 700; color: #34d399; letter-spacing: 0.5px; display:flex; justify-content:space-between; align-items:center; border-top: 1px solid rgba(255,255,255,0.06); margin-top: 6px;">
+                    <span>QARES AGRICULTURAL PLOTS (${plots.length})</span>
+                    <span style="font-size:10px; color:#94a3b8; font-weight:600;">Field Zones</span>
+                </div>`;
+                plots.forEach(zone => {
+                    const isPlotSelected = (selectedQaresPlotId === zone.id);
+                    const zColor = zone.color || '#10b981';
+                    const pBadge = renderFacilityStatusBadgeHtml(zone.facility_status);
+                    const pSub = [zone.plotRange, zone.areaSqm, zone.currentCrop].filter(Boolean).join(' • ');
+                    html += `
+                    <div class="dir-item ${isPlotSelected ? 'active' : ''}" data-plot-id="${zone.id}" onclick="selectQARESPlot('${zone.id}')" style="cursor: pointer;">
+                        <div class="dir-item-icon" style="background:${zColor}22; color:${zColor}; border:1px solid ${zColor}44;">
+                            <span>${zone.icon || '🌱'}</span>
+                        </div>
+                        <div class="dir-item-info">
+                            <div class="dir-item-name">${zone.name}</div>
+                            ${pBadge ? `<div class="dir-status-wrap">${pBadge}</div>` : ''}
+                            <div class="dir-item-desc">${pSub || 'Agricultural Field Plot'}</div>
+                        </div>
+                        <div class="dir-item-arrow">→</div>
+                    </div>
+                    `;
+                });
+            }
         }
         dirEl.innerHTML = html;
     }
 
     if (phoneDirEl) {
         let phtml = '';
-        if (features.length === 0) {
+        if (features.length === 0 && plots.length === 0) {
             phtml = `<div style="padding: 36px 16px; text-align: center; color: #94a3b8; font-size: 13px; line-height: 1.5;">
                 <div style="margin-bottom: 8px;">${lucideIcon('folder-open', 28)}</div>
                 No facilities found.
@@ -3051,6 +3600,27 @@ export function renderQARESDirectory(data, filterCat = 'Buildings', isPreFiltere
                     </div>
                 `;
             });
+            if (plots.length > 0) {
+                plots.forEach(zone => {
+                    const isPlotSelected = (selectedQaresPlotId === zone.id);
+                    const zColor = zone.color || '#10b981';
+                    const qpBadge = renderFacilityStatusBadgeHtml(zone.facility_status);
+                    const pSub = [zone.plotRange, zone.areaSqm, zone.currentCrop].filter(Boolean).join(' • ');
+                    phtml += `
+                    <div class="phone-dir-item ${isPlotSelected ? 'active' : ''}" data-plot-id="${zone.id}" onclick="selectQARESPlot('${zone.id}');" style="cursor: pointer;">
+                        <div class="phone-dir-badge" style="background:${zColor}22; color:${zColor}; border:1px solid ${zColor}44;">
+                            ${zone.icon || '🌱'}
+                        </div>
+                        <div class="phone-dir-info">
+                            <div class="phone-dir-name">${zone.name}</div>
+                            ${qpBadge ? `<div class="dir-status-wrap">${qpBadge}</div>` : ''}
+                            <div class="phone-dir-sub">${pSub || 'Agricultural Field Plot'}</div>
+                        </div>
+                        <div class="phone-dir-arrow">›</div>
+                    </div>
+                    `;
+                });
+            }
         }
         phoneDirEl.innerHTML = phtml;
     }
@@ -3086,6 +3656,13 @@ if (typeof window !== 'undefined') {
     window.removeRARESPlotMarkers = removeRARESPlotMarkers;
     window.syncRARESPlotsFromDb = syncRARESPlotsFromDb;
     window.RARES_PLOT_ZONES = raresPlotZones;
+    window.selectQARESPlot = selectQARESPlot;
+    window.deselectQARESPlot = deselectQARESPlot;
+    window.updateQARESPlotLayerStyles = updateQARESPlotLayerStyles;
+    window.createQARESPlotMarkers = createQARESPlotMarkers;
+    window.removeQARESPlotMarkers = removeQARESPlotMarkers;
+    window.syncQARESPlotsFromDb = syncQARESPlotsFromDb;
+    window.QARES_PLOT_ZONES = qaresPlotZones;
     window.flyToQARESFacility = function (lng, lat, id) {
         if (!map) return;
         map.flyTo({
