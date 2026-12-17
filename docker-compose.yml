@@ -59,8 +59,10 @@ services:
       - ./colors.json:/app/colors.json
       - ./pin.json:/app/pin.json
       - ./drone_offset.json:/app/drone_offset.json
+      - ./lares_plots.json:/app/lares_plots.json
       - ./qares_buildings.json:/app/qares_buildings.json
       - ./qares_roads.json:/app/qares_roads.json
+      - ./qares_plots.json:/app/qares_plots.json
       - ./qares_boundary.json:/app/qares_boundary.json
       - ./qares_pin.json:/app/qares_pin.json
       - ./rares_buildings.json:/app/rares_buildings.json

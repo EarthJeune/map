@@ -782,6 +782,10 @@ async function applyCrudOperation(execQuery, rootDir, { stationId, targetTable, 
             });
             resultMeta.createdCodes = syncRes.createdCodes;
             resultMeta.updatedCount = syncRes.updatedCount;
+        } else if (editorType === 'plots') {
+            const syncPlotRes = await syncDrawnPlotsToDb(execQuery, st, geo.features);
+            resultMeta.createdPlots = syncPlotRes.createdCodes;
+            resultMeta.updatedPlots = syncPlotRes.updatedCount;
         }
         resultMeta.filePath = relFile;
         resultMeta.featureCount = geo.features.length;
@@ -1140,6 +1144,64 @@ function mergeGeoJsonThreeWay(liveGeo, baseGeo, nextGeo) {
     };
 }
 
+async function syncDrawnPlotsToDb(execQuery, stationId, features) {
+    const st = String(stationId || 'lares').toLowerCase();
+    const feats = Array.isArray(features) ? features : [];
+    const existingRows = await execQuery(
+        `SELECT id, plot_code, zone_name FROM agricultural_plots WHERE station_id = ?`,
+        [st]
+    );
+    const existingByCode = new Map(existingRows.map(r => [String(r.plot_code || ''), r]));
+    const createdCodes = [];
+    let updatedCount = 0;
+
+    for (let i = 0; i < feats.length; i++) {
+        const f = feats[i];
+        if (!f || !f.geometry) continue;
+        const p = f.properties || {};
+        const plotCode = String(p.id || f.id || `${st}_plot_${i + 1}`).trim();
+        if (!plotCode) continue;
+
+        const geomStr = JSON.stringify(f.geometry);
+        const centroid = computeGeoCentroid(f.geometry);
+        const lng = centroid ? centroid[0] : null;
+        const lat = centroid ? centroid[1] : null;
+        const zoneName = String(p.name || p.zone_name || plotCode).trim();
+        const plotNum = p.plot_number != null ? String(p.plot_number) : '';
+        const cat = String(p.category || 'trial_sites').trim();
+        const color = String(p.color || '#10b981').trim();
+        const icon = String(p.icon || '🌱').trim();
+        const areaHa = (Number(p.area_sqm) > 0) ? Number((Number(p.area_sqm) / 10000).toFixed(4)) : null;
+
+        if (existingByCode.has(plotCode)) {
+            await execQuery(
+                `UPDATE agricultural_plots SET
+                    zone_name = COALESCE(NULLIF(?, ''), zone_name),
+                    plot_number = COALESCE(NULLIF(?, ''), plot_number),
+                    center_lng = COALESCE(?, center_lng),
+                    center_lat = COALESCE(?, center_lat),
+                    area_hectares = COALESCE(?, area_hectares),
+                    polygon_geojson = ?
+                 WHERE station_id = ? AND plot_code = ?`,
+                [zoneName, plotNum, lng, lat, areaHa, geomStr, st, plotCode]
+            );
+            updatedCount++;
+        } else {
+            await execQuery(
+                `INSERT INTO agricultural_plots (
+                    station_id, plot_code, plot_number, zone_name, category, icon, color,
+                    cropping_cycle, area_hectares, status, facility_status, description,
+                    center_lng, center_lat, polygon_geojson
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'perennial', ?, 'Active', 'Existing', '', ?, ?, ?)`,
+                [st, plotCode, plotNum, zoneName, cat, icon, color, areaHa, lng, lat, geomStr]
+            );
+            existingByCode.set(plotCode, { plot_code: plotCode, zone_name: zoneName });
+            createdCodes.push(plotCode);
+        }
+    }
+    return { createdCodes, updatedCount };
+}
+
 module.exports = {
     runInTransaction,
     bumpDataVersion,
@@ -1150,6 +1212,7 @@ module.exports = {
     reconcileStationBuildingsGeoJson,
     dedupeGeoFeatureIds,
     syncDrawnBuildingsToDb,
+    syncDrawnPlotsToDb,
     removeBuildingFromGeoJsonFile,
     extractGeoGeometry,
     hasValidGeoGeometry,
