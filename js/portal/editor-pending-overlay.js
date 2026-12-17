@@ -34,12 +34,66 @@
     if (!EDITOR_TYPE) return;
 
     let trackedMap = null;
+    let trackedDraw = null;
+    let detectedFetchStation = '';
     let lastStation = '';
     let lastOverlayData = null;
     let overlayVisible = true;
     let refreshTimer = null;
 
+    function attachMapInstance(m) {
+        if (!m || trackedMap === m) return;
+        trackedMap = m;
+        global.__iguideEditorMap = m;
+        try {
+            m.on('style.load', () => {
+                if (lastOverlayData) mountOverlayOnMap(m, lastOverlayData.geojson);
+                else scheduleRefresh(300);
+            });
+            if (typeof m.isStyleLoaded === 'function' && m.isStyleLoaded()) {
+                scheduleRefresh(350);
+            } else {
+                m.once('load', () => scheduleRefresh(350));
+            }
+        } catch (_) {}
+    }
+
+    // Intercept `new mapboxgl.Map(...)` and `new MapboxDraw(...)` so block-scoped `const map` / `const draw` are captured automatically
+    try {
+        if (global.mapboxgl && typeof global.mapboxgl.Map === 'function' && !global.mapboxgl.Map.__iguideWrapped) {
+            const OrigMap = global.mapboxgl.Map;
+            const WrappedMap = new Proxy(OrigMap, {
+                construct(target, args, newTarget) {
+                    const inst = Reflect.construct(target, args, newTarget);
+                    attachMapInstance(inst);
+                    return inst;
+                }
+            });
+            WrappedMap.__iguideWrapped = true;
+            global.mapboxgl.Map = WrappedMap;
+        }
+    } catch (_) {}
+
+    try {
+        if (typeof global.MapboxDraw === 'function' && !global.MapboxDraw.__iguideWrapped) {
+            const OrigDraw = global.MapboxDraw;
+            const WrappedDraw = new Proxy(OrigDraw, {
+                construct(target, args, newTarget) {
+                    const inst = Reflect.construct(target, args, newTarget);
+                    trackedDraw = inst;
+                    global.__iguideEditorDraw = inst;
+                    return inst;
+                }
+            });
+            WrappedDraw.__iguideWrapped = true;
+            global.MapboxDraw = WrappedDraw;
+        }
+    } catch (_) {}
+
     function detectCurrentStation() {
+        if (detectedFetchStation && ['lares', 'qares', 'rares', 'cares'].includes(detectedFetchStation)) {
+            return detectedFetchStation;
+        }
         const candidates = [
             global.activeStation,
             global.currentStation,
@@ -154,7 +208,8 @@
             ? `<div class="iph-note">${revReqs.map(r => `<strong>Request #${r.id}:</strong> ${escapeHtml(r.reviewer_comment || r.summary)}`).join('<br>')}</div>`
             : '';
 
-        const hasDraw = Boolean(global.draw && typeof global.draw.add === 'function');
+        const drawInst = trackedDraw || global.draw;
+        const hasDraw = Boolean(drawInst && typeof drawInst.add === 'function');
         const loadBtnHtml = (needsRevision > 0 && hasDraw)
             ? `<button type="button" class="iph-btn iph-btn-rose" id="iph-load-rev-btn">↺ Load Revision into Editor</button>`
             : '';
@@ -188,11 +243,12 @@
     }
 
     function loadRevisionFeaturesIntoDraw() {
-        if (!lastOverlayData || !lastOverlayData.revisionGeojson || !global.draw || typeof global.draw.add !== 'function') return;
+        const drawInst = trackedDraw || global.draw;
+        if (!lastOverlayData || !lastOverlayData.revisionGeojson || !drawInst || typeof drawInst.add !== 'function') return;
         const revFeats = lastOverlayData.revisionGeojson.features || [];
         if (revFeats.length === 0) return;
 
-        const existing = (typeof global.draw.getAll === 'function') ? (global.draw.getAll()?.features || []) : [];
+        const existing = (typeof drawInst.getAll === 'function') ? (drawInst.getAll()?.features || []) : [];
         const existingIds = new Set(existing.map(f => String((f.properties && f.properties.id) || f.id || '')));
 
         let addedCount = 0;
@@ -205,12 +261,12 @@
                 existing.forEach(ex => {
                     const exId = String((ex.properties && ex.properties.id) || ex.id || '');
                     if (exId === fid && ex.id) {
-                        try { global.draw.delete(ex.id); } catch (_) {}
+                        try { drawInst.delete(ex.id); } catch (_) {}
                     }
                 });
             }
             try {
-                global.draw.add(f);
+                drawInst.add(f);
                 addedCount++;
                 if (!firstCoord) firstCoord = extractFirstLngLat(f.geometry);
             } catch (_) {}
@@ -370,49 +426,51 @@
         refreshTimer = setTimeout(() => refreshPendingOverlay(true), delayMs);
     }
 
-    // Intercept POST saves so newly submitted features immediately appear as "⏳ For Approval"
+    // Intercept POST saves and station file loads so station changes & newly submitted features immediately appear
     const origFetch = global.fetch;
     if (typeof origFetch === 'function') {
         global.fetch = function (input, init) {
             const url = typeof input === 'string' ? input : (input && input.url) || '';
             const method = String((init && init.method) || 'GET').toUpperCase();
+            const stMatch = url.match(/(?:\/api\/|\/)(lares|qares|rares|cares)(?:\/|_)(?:buildings|plots|roads|trees|pin)/i);
+            if (stMatch && stMatch[1]) {
+                detectedFetchStation = stMatch[1].toLowerCase();
+            }
             const p = origFetch.apply(this, arguments);
             if (method === 'POST' && /\/api\/(save|buildings|plots|roads|trees|qares|rares|lares|cares)/i.test(url)) {
                 p.then(r => { if (r && r.ok) scheduleRefresh(600); }).catch(() => {});
-            } else if (method === 'GET' && /(buildings|plots|roads|trees)\.json/i.test(url)) {
+            } else if (method === 'GET' && /(buildings|plots|roads|trees)\.json|\/api\/(lares|qares|rares|cares)\/(buildings|plots|roads|trees)/i.test(url)) {
                 scheduleRefresh(500);
             }
             return p;
         };
     }
 
-    // Poll briefly until the editor's Mapbox map instance is ready, then bind style.load + station clicks
+    // Fallback poll in case a page attached window.map directly, plus station button click listener
     let tries = 0;
     const bootTimer = setInterval(() => {
         tries++;
+        if (trackedMap) {
+            clearInterval(bootTimer);
+            return;
+        }
         const m = global.map;
         if (m && typeof m.addSource === 'function' && typeof m.on === 'function') {
             clearInterval(bootTimer);
-            trackedMap = m;
-            m.on('style.load', () => {
-                if (lastOverlayData) mountOverlayOnMap(m, lastOverlayData.geojson);
-                else scheduleRefresh(300);
-            });
-            if (m.isStyleLoaded && m.isStyleLoaded()) {
-                scheduleRefresh(350);
-            } else {
-                m.once('load', () => scheduleRefresh(350));
-            }
-            document.addEventListener('click', (e) => {
-                const btn = e.target && e.target.closest ? e.target.closest('button') : null;
-                if (btn && /(lares|qares|rares|cares)/i.test((btn.id || '') + ' ' + (btn.textContent || ''))) {
-                    scheduleRefresh(500);
-                }
-            }, true);
+            attachMapInstance(m);
         } else if (tries > 60) {
             clearInterval(bootTimer);
         }
     }, 300);
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (btn && /(lares|qares|rares|cares)/i.test((btn.id || '') + ' ' + (btn.textContent || ''))) {
+            const m = ((btn.id || '') + ' ' + (btn.textContent || '')).match(/(lares|qares|rares|cares)/i);
+            if (m && m[1]) detectedFetchStation = m[1].toLowerCase();
+            scheduleRefresh(550);
+        }
+    }, true);
 
     global.refreshEditorPendingOverlay = refreshPendingOverlay;
 })(window);
