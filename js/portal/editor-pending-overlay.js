@@ -432,7 +432,7 @@
         global.fetch = function (input, init) {
             const url = typeof input === 'string' ? input : (input && input.url) || '';
             const method = String((init && init.method) || 'GET').toUpperCase();
-            const stMatch = url.match(/(?:\/api\/|\/)(lares|qares|rares|cares)(?:\/|_)(?:buildings|plots|roads|trees|pin)/i);
+            const stMatch = url.match(/(?:^|\/)(lares|qares|rares|cares)(?:\/|_)(?:buildings|plots|roads|trees|pin)/i);
             if (stMatch && stMatch[1]) {
                 detectedFetchStation = stMatch[1].toLowerCase();
             }
