@@ -817,4 +817,15 @@
         confirmAction,
         refreshAuth: verifyCurrentToken
     };
+
+    // Auto-load Pending-Approval & Needs-Revision Overlay across all 5 Visual Map Editors
+    try {
+        if (typeof document !== 'undefined' && !document.getElementById('iguide-pending-overlay-script')) {
+            const s = document.createElement('script');
+            s.id = 'iguide-pending-overlay-script';
+            s.src = '/js/portal/editor-pending-overlay.js?v=393';
+            s.defer = true;
+            (document.head || document.documentElement).appendChild(s);
+        }
+    } catch (_) {}
 })(window);

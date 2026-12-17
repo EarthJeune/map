@@ -92,7 +92,7 @@ function getGeomDiffSummary(cr) {
     };
 }
 
-function renderMapGeomVisualDiffHtml(cr) {
+function renderMapGeomVisualDiffHtml(cr, canDecide = false) {
     const g = getGeomDiffSummary(cr);
     const allItems = [
         ...g.added.map((it, i) => ({ ...it, _group: 'added', _idx: `a_${i}` })),
@@ -141,9 +141,24 @@ function renderMapGeomVisualDiffHtml(cr) {
                     <div id="cr-geom-diff-map" style="width:100%; height:400px;"></div>
                 </div>
                 <div style="max-height:400px; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:7px;">
-                    <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:${textMuted}; padding:2px 2px 4px;">
-                        Changed Features (${total}) — Click to Zoom
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:2px 2px 4px;">
+                        <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:${textMuted};">
+                            Changed Features (${total}) — Click to Zoom
+                        </div>
+                        ${(canDecide && allItems.length > 1) ? `
+                            <div style="display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                                <button type="button" class="btn btn-secondary btn-sm cr-bulk-feat-btn" data-bulk-decision="approved" style="padding:2px 7px; font-size:10.5px; color:#10b981; border-color:rgba(16,185,129,0.4);">Approve All</button>
+                                <button type="button" class="btn btn-secondary btn-sm cr-bulk-feat-btn" data-bulk-decision="rejected" style="padding:2px 7px; font-size:10.5px; color:#f59e0b; border-color:rgba(245,158,11,0.4);">Revise All</button>
+                                <button type="button" class="btn btn-secondary btn-sm cr-bulk-feat-btn" data-bulk-decision="denied" style="padding:2px 7px; font-size:10.5px; color:#f43f5e; border-color:rgba(244,63,94,0.4);">Deny All</button>
+                            </div>
+                        ` : ''}
                     </div>
+                    ${(canDecide && allItems.length > 1) ? `
+                        <div id="cr-selective-summary-pill" style="font-size:11.5px; font-weight:700; padding:6px 10px; border-radius:8px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.32); color:#34d399; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                            <span>Selection: ${allItems.length} Approved • 0 Needs Revision • 0 Denied</span>
+                            <span style="font-size:10.5px; color:${textMuted}; font-weight:600;">Choose per item below</span>
+                        </div>
+                    ` : ''}
                     ${allItems.length === 0 ? `<div style="font-size:12.5px; color:${textMuted}; padding:16px 4px;">No feature-level differences recorded.</div>` : allItems.map(it => {
         const c = Array.isArray(it.center) && it.center.length >= 2 ? it.center : null;
         const delta = formatGeomItemDelta(it);
@@ -154,7 +169,9 @@ function renderMapGeomVisualDiffHtml(cr) {
             ? `Walkway near ${nearBldg.name}`
             : (it.label || it.key);
         const nearNote = nearBldg ? ` • Near ${nearBldg.name} (~${nearBldg.distM} m)` : '';
-        return `
+        const showDropdown = Boolean(canDecide && allItems.length > 1);
+        if (!showDropdown) {
+            return `
                             <button type="button" class="cr-geom-item-btn" data-lng="${c ? c[0] : ''}" data-lat="${c ? c[1] : ''}" style="text-align:left; width:100%; padding:9px 10px; border-radius:10px; border:1px solid ${borderCol}; background:${isLight ? '#ffffff' : 'rgba(15,23,42,0.72)'}; color:${textMain}; cursor:pointer; display:flex; flex-direction:column; gap:4px; transition:border-color 0.15s, transform 0.12s;">
                                 <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
                                     <strong style="font-size:12.5px; line-height:1.25;">${escapeHtml(displayLabel)}</strong>
@@ -165,6 +182,27 @@ function renderMapGeomVisualDiffHtml(cr) {
                                     ${c ? `<span style="color:#10b981; font-weight:700; font-size:11px;">Zoom →</span>` : ''}
                                 </div>
                             </button>
+                        `;
+        }
+        return `
+                            <div class="cr-geom-item-card" data-feature-key="${escapeHtml(it.key)}" data-feature-label="${escapeHtml(displayLabel)}" style="width:100%; padding:9px 10px; border-radius:10px; border:1px solid ${borderCol}; border-left:3px solid #10b981; background:${isLight ? '#ffffff' : 'rgba(15,23,42,0.72)'}; color:${textMain}; display:flex; flex-direction:column; gap:6px; transition:border-color 0.15s;">
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                                    <button type="button" class="cr-geom-item-btn" data-lng="${c ? c[0] : ''}" data-lat="${c ? c[1] : ''}" style="background:none; border:none; padding:0; text-align:left; color:${textMain}; cursor:pointer; display:flex; align-items:center; gap:6px; flex:1; min-width:120px;">
+                                        <strong style="font-size:12.5px; line-height:1.25;">${escapeHtml(displayLabel)}</strong>
+                                        ${badgeFor(it)}
+                                    </button>
+                                    <select class="cr-feat-decision-select" data-feature-key="${escapeHtml(it.key)}" aria-label="Decision for ${escapeHtml(displayLabel)}" style="font-size:11.5px; font-weight:700; padding:4px 8px; border-radius:8px; border:1px solid rgba(16,185,129,0.45); background:${isLight ? '#f8fafc' : '#0f172a'}; color:#10b981; cursor:pointer; outline:none;">
+                                        <option value="approved" selected>✓ Approve</option>
+                                        <option value="rejected">↺ Needs Revision</option>
+                                        <option value="denied">✕ Deny (Drop)</option>
+                                    </select>
+                                </div>
+                                <div style="font-size:11.5px; color:${textMuted}; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                                    <span>${escapeHtml(delta + nearNote)}</span>
+                                    ${c ? `<button type="button" class="cr-geom-item-btn" data-lng="${c[0]}" data-lat="${c[1]}" style="background:none; border:none; padding:0; color:#10b981; font-weight:700; font-size:11px; cursor:pointer;">Zoom →</button>` : ''}
+                                </div>
+                                <input type="text" class="cr-feat-note-input form-control" data-feature-key="${escapeHtml(it.key)}" placeholder="Specific revision/denial note for ${escapeHtml(displayLabel)}..." style="display:none; font-size:11.5px; padding:5px 8px; margin-top:2px;" />
+                            </div>
                         `;
     }).join('')}
                 </div>
@@ -3707,7 +3745,7 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
             ` : ''}
 
             ${isMapGeometry ? `
-                ${renderMapGeomVisualDiffHtml(cr)}
+                ${renderMapGeomVisualDiffHtml(cr, canDecide)}
             ` : `
                 ${isStationPinDiff ? renderStationPinVisualDiffHtml(cr) : ''}
                 ${crudSpatialInfo ? renderCrudSpatialVisualDiffHtml(cr, crudSpatialInfo) : ''}
@@ -3838,6 +3876,100 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
         if (host) host.innerHTML = renderCards();
     });
 
+    const collectSelectiveFeatureDecisions = () => {
+        const selects = Array.from(document.querySelectorAll('.cr-feat-decision-select'));
+        if (selects.length <= 1) return null;
+        const mapObj = {};
+        let approved = 0, rejected = 0, denied = 0;
+        selects.forEach(sel => {
+            const key = sel.dataset.featureKey;
+            const val = sel.value || 'approved';
+            const card = sel.closest('.cr-geom-item-card');
+            const noteEl = card ? card.querySelector('.cr-feat-note-input') : null;
+            const label = card ? (card.dataset.featureLabel || key) : key;
+            mapObj[key] = { decision: val, note: noteEl ? noteEl.value.trim() : '', label };
+            if (val === 'rejected') rejected++;
+            else if (val === 'denied') denied++;
+            else approved++;
+        });
+        return { mapObj, approved, rejected, denied, isMixed: [approved > 0, rejected > 0, denied > 0].filter(Boolean).length > 1 };
+    };
+
+    const refreshSelectiveUi = () => {
+        const info = collectSelectiveFeatureDecisions();
+        if (!info) return;
+        document.querySelectorAll('.cr-geom-item-card').forEach(card => {
+            const sel = card.querySelector('.cr-feat-decision-select');
+            const noteEl = card.querySelector('.cr-feat-note-input');
+            if (!sel) return;
+            const v = sel.value;
+            if (v === 'rejected') {
+                card.style.borderLeftColor = '#f59e0b';
+                sel.style.color = '#f59e0b';
+                sel.style.borderColor = 'rgba(245,158,11,0.5)';
+                if (noteEl) noteEl.style.display = 'block';
+            } else if (v === 'denied') {
+                card.style.borderLeftColor = '#f43f5e';
+                sel.style.color = '#f43f5e';
+                sel.style.borderColor = 'rgba(244,63,94,0.5)';
+                if (noteEl) noteEl.style.display = 'block';
+            } else {
+                card.style.borderLeftColor = '#10b981';
+                sel.style.color = '#10b981';
+                sel.style.borderColor = 'rgba(16,185,129,0.45)';
+                if (noteEl) noteEl.style.display = 'none';
+            }
+        });
+        const pill = document.getElementById('cr-selective-summary-pill');
+        if (pill) {
+            const parts = [];
+            if (info.approved) parts.push(`${info.approved} Approved`);
+            if (info.rejected) parts.push(`${info.rejected} Needs Revision`);
+            if (info.denied) parts.push(`${info.denied} Denied`);
+            pill.firstElementChild.textContent = `Selection: ${parts.join(' • ')}`;
+            if (info.isMixed) {
+                pill.style.background = 'rgba(245,158,11,0.14)';
+                pill.style.borderColor = 'rgba(245,158,11,0.42)';
+                pill.style.color = '#fbbf24';
+            } else if (info.rejected > 0) {
+                pill.style.background = 'rgba(245,158,11,0.12)';
+                pill.style.borderColor = 'rgba(245,158,11,0.36)';
+                pill.style.color = '#f59e0b';
+            } else if (info.denied > 0) {
+                pill.style.background = 'rgba(244,63,94,0.12)';
+                pill.style.borderColor = 'rgba(244,63,94,0.36)';
+                pill.style.color = '#fb7185';
+            } else {
+                pill.style.background = 'rgba(16,185,129,0.12)';
+                pill.style.borderColor = 'rgba(16,185,129,0.32)';
+                pill.style.color = '#34d399';
+            }
+        }
+        const approveBtn = document.getElementById('cr-modal-approve-btn');
+        if (approveBtn) {
+            if (info.isMixed) {
+                const segs = [];
+                if (info.approved) segs.push(`${info.approved} Approve`);
+                if (info.rejected) segs.push(`${info.rejected} Revise`);
+                if (info.denied) segs.push(`${info.denied} Deny`);
+                approveBtn.textContent = `Apply Selected (${segs.join(', ')})`;
+            } else {
+                approveBtn.textContent = 'Approve for Publishing';
+            }
+        }
+    };
+
+    document.querySelectorAll('.cr-feat-decision-select').forEach(sel => {
+        sel.addEventListener('change', refreshSelectiveUi);
+    });
+    document.querySelectorAll('.cr-bulk-feat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetVal = btn.dataset.bulkDecision || 'approved';
+            document.querySelectorAll('.cr-feat-decision-select').forEach(sel => { sel.value = targetVal; });
+            refreshSelectiveUi();
+        });
+    });
+
     const sendDecision = async (decision, triggerBtn) => {
         const cmtEl = document.getElementById('cr-modal-review-cmt');
         const rawNote = cmtEl ? cmtEl.value.trim() : '';
@@ -3848,12 +3980,34 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
         if (checkedItems.length > 0) {
             comment = `Flagged for revision: [${checkedItems.join(', ')}]${rawNote ? ' — ' + rawNote : ''}`;
         }
-        if (decision === 'rejected' && !comment) {
+
+        const selective = (decision === 'approved') ? collectSelectiveFeatureDecisions() : null;
+        let effectiveDecision = decision;
+        let featureDecisionsPayload = null;
+        if (selective && (selective.isMixed || selective.rejected > 0 || selective.denied > 0)) {
+            featureDecisionsPayload = selective.mapObj;
+            if (selective.isMixed) {
+                effectiveDecision = 'mixed';
+            } else if (selective.rejected > 0) {
+                effectiveDecision = 'rejected';
+            } else if (selective.denied > 0) {
+                effectiveDecision = 'denied';
+            }
+            if (selective.rejected > 0) {
+                const hasItemNote = Object.values(selective.mapObj).some(x => x.decision === 'rejected' && x.note);
+                if (!comment && !hasItemNote) {
+                    showToast('Please enter a note explaining what to revise for the flagged item(s).');
+                    const firstRevNote = document.querySelector('.cr-geom-item-card .cr-feat-note-input[style*="block"]');
+                    (firstRevNote || cmtEl)?.focus();
+                    return;
+                }
+            }
+        } else if (decision === 'rejected' && !comment) {
             showToast('Please check at least one item or enter a review note explaining what to revise.');
             cmtEl?.focus();
             return;
         }
-        if (decision === 'denied') {
+        if (effectiveDecision === 'denied') {
             const okDeny = await showPortalConfirm({
                 title: `Deny & Close Request #${cr.id} Without Revision?`,
                 message: 'This will permanently close the request without sending it back to the GIS Editor for revision. It will stay logged in All History.',
@@ -3865,8 +4019,10 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
         }
         if (triggerBtn) triggerBtn.disabled = true;
         try {
-            const payloadBody = { decision, comment };
-            if (decision === 'approved' && (cr.is_stale_base || (PortalState.baseRole === 'super_admin' && Boolean(cr.is_own_submission)))) {
+            const payloadBody = { decision: effectiveDecision, comment };
+            if (featureDecisionsPayload) payloadBody.feature_decisions = featureDecisionsPayload;
+            const needsApprovalOverride = (effectiveDecision === 'approved' || (effectiveDecision === 'mixed' && selective && selective.approved > 0));
+            if (needsApprovalOverride && (cr.is_stale_base || (PortalState.baseRole === 'super_admin' && Boolean(cr.is_own_submission)))) {
                 const ov = await showPortalConfirm({
                     title: cr.is_stale_base ? 'Override Outdated Base Version?' : 'Super Admin Self-Approval Override',
                     message: cr.is_stale_base
@@ -3891,11 +4047,19 @@ window.openCrDiffModal = async (crId, focusMode = '') => {
             closeGovModal();
             broadcastDbSync();
             lastOverviewData = null;
-            showToast(decision === 'approved'
-                ? `Approved "${cr.summary}"${res.adminNotified ? ' & notified Administrator!' : '!'}`
-                : (decision === 'denied'
-                    ? `Denied and closed "${cr.summary}" (no revision required).`
-                    : `Returned "${cr.summary}" to GIS Editor for revision.`));
+            if (res.split) {
+                const parts = [];
+                if (res.split.approvedCount) parts.push(`${res.split.approvedCount} approved for publishing`);
+                if (res.split.revisedCount) parts.push(`${res.split.revisedCount} split to Request #${res.split.revisionRequestId} for revision`);
+                if (res.split.deniedCount) parts.push(`${res.split.deniedCount} denied`);
+                showToast(`Selective review applied: ${parts.join(', ')}.`);
+            } else {
+                showToast(effectiveDecision === 'approved'
+                    ? `Approved "${cr.summary}"${res.adminNotified ? ' & notified Administrator!' : '!'}`
+                    : (effectiveDecision === 'denied'
+                        ? `Denied and closed "${cr.summary}" (no revision required).`
+                        : `Returned "${cr.summary}" to GIS Editor for revision.`));
+            }
             if (currentCrContainer) await renderChangeRequestWorkspace(currentCrContainer, { isReviewerView: currentIsReviewerView });
         } catch (err) {
             showToast(err.message);

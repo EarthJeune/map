@@ -343,8 +343,70 @@ function computeGeometryDiff(requestedEditorType, prevGeo, nextGeo) {
     };
 }
 
+/**
+ * Reconstruct a GeoJSON FeatureCollection by applying ONLY the changed feature keys
+ * in `selectedKeys` (Set or Array of string keys) from `nextGeo` onto `baseGeo`.
+ * Features whose key is NOT in `selectedKeys` retain their original `baseGeo` state.
+ * Works uniformly across all 5 Visual Map Editors (buildings, pills, roads, plots, trees).
+ */
+function buildFilteredGeoJsonByKeys(editorType, baseGeo, nextGeo, selectedKeys) {
+    const keySet = selectedKeys instanceof Set
+        ? selectedKeys
+        : new Set(Array.isArray(selectedKeys) ? selectedKeys.map(String) : []);
+    const baseFeatures = Array.isArray(baseGeo?.features) ? baseGeo.features : [];
+    const nextFeatures = Array.isArray(nextGeo?.features) ? nextGeo.features : [];
+
+    const nextMap = new Map();
+    nextFeatures.forEach((f, i) => {
+        if (!f || !f.geometry) return;
+        nextMap.set(featureKey(editorType, f, i), f);
+    });
+
+    const outFeatures = [];
+    const seenBaseKeys = new Set();
+
+    baseFeatures.forEach((bf, i) => {
+        if (!bf || !bf.geometry) return;
+        const k = featureKey(editorType, bf, i);
+        seenBaseKeys.add(k);
+        if (keySet.has(k)) {
+            if (nextMap.has(k)) {
+                // Selected modified feature -> take next version
+                outFeatures.push(nextMap.get(k));
+            }
+            // Else: selected removed feature -> omit from output
+        } else {
+            // Unselected -> preserve original base feature untouched
+            outFeatures.push(bf);
+        }
+    });
+
+    // Append selected added features
+    for (const [k, nf] of nextMap.entries()) {
+        if (!seenBaseKeys.has(k) && keySet.has(k)) {
+            outFeatures.push(nf);
+        }
+    }
+
+    return {
+        ...(nextGeo || baseGeo || {}),
+        type: 'FeatureCollection',
+        features: outFeatures
+    };
+}
+
+function buildPartitionSummary(editorType, stationId, diff, suffix = '') {
+    const stTag = `DA-${String(stationId || 'lares').toUpperCase()}`;
+    const base = (diff && diff.summaryText) ? diff.summaryText : 'Map Geometry Edit';
+    return suffix ? `${base} (${stTag}) — ${suffix}` : `${base} (${stTag})`;
+}
+
 module.exports = {
     computeGeometryDiff,
+    buildFilteredGeoJsonByKeys,
+    buildPartitionSummary,
+    featureKey,
+    featureLabel,
     distanceMeters,
     polygonAreaM2,
     lineLengthM,

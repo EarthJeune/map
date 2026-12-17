@@ -36,6 +36,12 @@ const {
 } = require('./email_templates');
 const { normalizeOfficePayload } = require('./office_text_normalizer');
 const phase1 = require('./phase1_safety');
+const {
+    computeGeometryDiff,
+    buildFilteredGeoJsonByKeys,
+    buildPartitionSummary,
+    featureKey
+} = require('./geometry_diff');
 
 module.exports = function createAdminApiRouter(pool, rootDir) {
     const router = express.Router();
@@ -2780,18 +2786,21 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
     });
 
     router.post('/review/requests/:id/decide', authenticateSession, authorize('reviews:decide', { checkStation: true }), async (req, res) => {
-        const { decision, comment, override_reason, overrideReason } = req.body || {};
-        if (!['approved', 'rejected', 'denied'].includes(decision)) {
-            return res.status(400).json({ error: 'Decision must be approved, rejected (request revision), or denied (close without revision).' });
+        const { decision, comment, override_reason, overrideReason, feature_decisions } = req.body || {};
+        if (!['approved', 'rejected', 'denied', 'mixed'].includes(decision)) {
+            return res.status(400).json({ error: 'Decision must be approved, rejected (request revision), denied (close without revision), or mixed.' });
         }
         const cleanComment = String(comment || '').trim();
         const cleanOverride = String(override_reason || overrideReason || '').trim();
+        const featureDecisionsObj = (feature_decisions && typeof feature_decisions === 'object' && !Array.isArray(feature_decisions))
+            ? feature_decisions
+            : null;
         if (decision === 'rejected' && !cleanComment) {
             return res.status(400).json({ error: 'A review comment explaining what to revise is required when requesting revision.' });
         }
         const effectiveComment = cleanComment || (decision === 'denied' ? 'Denied without revision.' : '');
         try {
-            const { cr, overrideNotes } = await runInTransaction(pool, async (txQuery) => {
+            const txResult = await runInTransaction(pool, async (txQuery) => {
                 const [lockedCr] = await txQuery(`SELECT * FROM change_requests WHERE id = ? FOR UPDATE`, [req.params.id]);
                 if (!lockedCr) {
                     const err = new Error('Change request not found.');
@@ -2809,9 +2818,83 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
                     throw err;
                 }
 
+                // Selective Per-Feature Partitioning for multi-feature map_geometry submissions
+                let splitOutcome = null;
+                let resolvedDecision = decision;
+                if (featureDecisionsObj && lockedCr.target_table === 'map_geometry') {
+                    let parsedPayload = null;
+                    let parsedPrev = null;
+                    try { parsedPayload = typeof lockedCr.payload_json === 'string' ? JSON.parse(lockedCr.payload_json) : lockedCr.payload_json; } catch (_) {}
+                    try { parsedPrev = typeof lockedCr.previous_json === 'string' ? JSON.parse(lockedCr.previous_json) : lockedCr.previous_json; } catch (_) {}
+
+                    const editorType = String(parsedPayload?.editor_type || 'buildings').toLowerCase();
+                    const baseGeo = (parsedPrev && parsedPrev.geojson && Array.isArray(parsedPrev.geojson.features))
+                        ? parsedPrev.geojson
+                        : { type: 'FeatureCollection', features: [] };
+                    const nextGeo = (parsedPayload && parsedPayload.geojson && Array.isArray(parsedPayload.geojson.features))
+                        ? parsedPayload.geojson
+                        : null;
+
+                    if (nextGeo) {
+                        const fullDiff = computeGeometryDiff(editorType, baseGeo, nextGeo);
+                        const allItems = [...(fullDiff.added || []), ...(fullDiff.modified || []), ...(fullDiff.removed || [])];
+                        const approvedKeys = new Set();
+                        const reviseKeys = new Set();
+                        const deniedKeys = new Set();
+                        const reviseNotes = [];
+                        const deniedNotes = [];
+
+                        for (const it of allItems) {
+                            const entry = featureDecisionsObj[it.key];
+                            const dVal = String((entry && entry.decision) || 'approved').toLowerCase();
+                            const noteVal = String((entry && entry.note) || '').trim();
+                            const itemLabel = String((entry && entry.label) || it.label || it.key);
+                            if (dVal === 'rejected') {
+                                reviseKeys.add(it.key);
+                                reviseNotes.push(noteVal ? `• ${itemLabel}: ${noteVal}` : `• ${itemLabel}`);
+                            } else if (dVal === 'denied') {
+                                deniedKeys.add(it.key);
+                                deniedNotes.push(noteVal ? `• ${itemLabel}: ${noteVal}` : `• ${itemLabel}`);
+                            } else {
+                                approvedKeys.add(it.key);
+                            }
+                        }
+
+                        const nonEmptyBuckets = [approvedKeys.size > 0, reviseKeys.size > 0, deniedKeys.size > 0].filter(Boolean).length;
+                        if (reviseKeys.size > 0 && !cleanComment && !reviseNotes.some(n => n.includes(':'))) {
+                            const err = new Error('Please add a note explaining what to revise for the flagged feature(s).');
+                            err.statusCode = 400;
+                            throw err;
+                        }
+
+                        if (nonEmptyBuckets === 1) {
+                            resolvedDecision = approvedKeys.size > 0 ? 'approved' : (reviseKeys.size > 0 ? 'rejected' : 'denied');
+                        } else if (nonEmptyBuckets > 1) {
+                            splitOutcome = {
+                                editorType,
+                                parsedPayload,
+                                parsedPrev,
+                                baseGeo,
+                                nextGeo,
+                                approvedKeys,
+                                reviseKeys,
+                                deniedKeys,
+                                reviseNotes,
+                                deniedNotes
+                            };
+                        }
+                    }
+                }
+
+                if (!splitOutcome && resolvedDecision === 'mixed') {
+                    const err = new Error('Mixed decision requires per-feature selections on a multi-feature map request.');
+                    err.statusCode = 400;
+                    throw err;
+                }
+
+                const needsApprovalGuards = splitOutcome ? (splitOutcome.approvedKeys.size > 0) : (resolvedDecision === 'approved');
                 const collectedOverrides = [];
-                if (decision === 'approved') {
-                    // 1.4 Self-approval guard
+                if (needsApprovalGuards) {
                     const selfCheck = phase1.evaluateSelfActionGuard({
                         submittedByUserId: lockedCr.submitted_by_user_id,
                         submittedByEmail: lockedCr.submitted_by_email,
@@ -2826,7 +2909,6 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
                     }
                     if (selfCheck.overridden) collectedOverrides.push(`Self-override: ${selfCheck.overrideReason}`);
 
-                    // 1.2 Stale base_version guard
                     const snap = await phase1.captureFullRecordSnapshot(txQuery, {
                         stationId: lockedCr.station_id,
                         targetTable: lockedCr.target_table,
@@ -2848,74 +2930,199 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
 
                 const revMeta = phase1.formatActorAuditMeta(req.adminUser);
                 const overrideText = collectedOverrides.length ? collectedOverrides.join(' | ') : null;
+
+                if (splitOutcome) {
+                    const { editorType, parsedPayload, baseGeo, nextGeo, approvedKeys, reviseKeys, deniedKeys, reviseNotes, deniedNotes } = splitOutcome;
+                    let revisionRequestId = null;
+                    let revisionSummary = null;
+                    let primarySummary = lockedCr.summary;
+                    let primaryStatus = approvedKeys.size > 0 ? 'approved' : 'rejected';
+
+                    const reviseCommentText = [
+                        cleanComment,
+                        reviseNotes.length ? `Items needing revision:\n${reviseNotes.join('\n')}` : ''
+                    ].filter(Boolean).join('\n\n') || 'Revision requested on selected features.';
+
+                    const approvedCommentParts = [];
+                    if (cleanComment) approvedCommentParts.push(cleanComment);
+                    if (reviseKeys.size > 0) approvedCommentParts.push(`Split ${reviseKeys.size} item(s) to Needs Revision.`);
+                    if (deniedKeys.size > 0) approvedCommentParts.push(`Excluded ${deniedKeys.size} denied item(s): ${deniedNotes.join('; ')}`);
+                    const approvedCommentText = approvedCommentParts.join(' | ');
+
+                    if (approvedKeys.size > 0) {
+                        const approvedGeo = buildFilteredGeoJsonByKeys(editorType, baseGeo, nextGeo, approvedKeys);
+                        const approvedDiff = computeGeometryDiff(editorType, baseGeo, approvedGeo);
+                        primarySummary = buildPartitionSummary(editorType, lockedCr.station_id, approvedDiff);
+                        const approvedPayload = {
+                            ...parsedPayload,
+                            geojson: approvedGeo,
+                            feature_count: approvedGeo.features.length,
+                            geometry_diff: approvedDiff
+                        };
+                        await txQuery(
+                            `UPDATE change_requests
+                             SET status = 'approved', summary = ?, payload_json = ?, reviewer_comment = ?,
+                                 reviewed_by_email = ?, reviewed_by_user_id = ?, reviewed_by_name = ?,
+                                 override_reason = COALESCE(?, override_reason), reviewed_at = NOW()
+                             WHERE id = ? AND status = 'pending'`,
+                            [primarySummary, JSON.stringify(approvedPayload), approvedCommentText, revMeta.email, revMeta.userId, revMeta.displayName, overrideText, lockedCr.id]
+                        );
+
+                        if (reviseKeys.size > 0) {
+                            const reviseGeo = buildFilteredGeoJsonByKeys(editorType, baseGeo, nextGeo, reviseKeys);
+                            const reviseDiff = computeGeometryDiff(editorType, baseGeo, reviseGeo);
+                            revisionSummary = buildPartitionSummary(editorType, lockedCr.station_id, reviseDiff, `Revision from Request #${lockedCr.id}`);
+                            const revisePayload = {
+                                ...parsedPayload,
+                                geojson: reviseGeo,
+                                feature_count: reviseGeo.features.length,
+                                geometry_diff: reviseDiff,
+                                split_from_request_id: lockedCr.id
+                            };
+                            const ins = await txQuery(
+                                `INSERT INTO change_requests (
+                                    station_id, target_table, target_id, action, summary,
+                                    payload_json, previous_json, status,
+                                    submitted_by_email, submitted_by_user_id, submitted_by_name,
+                                    reviewer_comment, reviewed_by_email, reviewed_by_user_id, reviewed_by_name,
+                                    base_version, reviewed_at
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'rejected', ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+                                [
+                                    lockedCr.station_id, lockedCr.target_table, lockedCr.target_id, lockedCr.action, revisionSummary,
+                                    JSON.stringify(revisePayload), lockedCr.previous_json,
+                                    lockedCr.submitted_by_email, lockedCr.submitted_by_user_id, lockedCr.submitted_by_name,
+                                    reviseCommentText, revMeta.email, revMeta.userId, revMeta.displayName,
+                                    lockedCr.base_version || 1
+                                ]
+                            );
+                            revisionRequestId = ins.insertId;
+                        }
+                    } else {
+                        // Only reviseKeys + deniedKeys (0 approved): keep reviseKeys on lockedCr as 'rejected'
+                        const reviseGeo = buildFilteredGeoJsonByKeys(editorType, baseGeo, nextGeo, reviseKeys);
+                        const reviseDiff = computeGeometryDiff(editorType, baseGeo, reviseGeo);
+                        primarySummary = buildPartitionSummary(editorType, lockedCr.station_id, reviseDiff);
+                        const revisePayload = {
+                            ...parsedPayload,
+                            geojson: reviseGeo,
+                            feature_count: reviseGeo.features.length,
+                            geometry_diff: reviseDiff
+                        };
+                        const combinedNote = [reviseCommentText, deniedKeys.size ? `Excluded denied item(s): ${deniedNotes.join('; ')}` : ''].filter(Boolean).join('\n\n');
+                        await txQuery(
+                            `UPDATE change_requests
+                             SET status = 'rejected', summary = ?, payload_json = ?, reviewer_comment = ?,
+                                 reviewed_by_email = ?, reviewed_by_user_id = ?, reviewed_by_name = ?,
+                                 reviewed_at = NOW()
+                             WHERE id = ? AND status = 'pending'`,
+                            [primarySummary, JSON.stringify(revisePayload), combinedNote, revMeta.email, revMeta.userId, revMeta.displayName, lockedCr.id]
+                        );
+                    }
+
+                    return {
+                        cr: { ...lockedCr, summary: primarySummary },
+                        overrideNotes: overrideText,
+                        resolvedDecision: primaryStatus,
+                        split: {
+                            approvedCount: approvedKeys.size,
+                            revisedCount: reviseKeys.size,
+                            deniedCount: deniedKeys.size,
+                            revisionRequestId,
+                            revisionSummary,
+                            reviseCommentText
+                        }
+                    };
+                }
+
                 const upd = await txQuery(
                     `UPDATE change_requests SET status = ?, reviewer_comment = ?, reviewed_by_email = ?, reviewed_by_user_id = ?, reviewed_by_name = ?, override_reason = COALESCE(?, override_reason), reviewed_at = NOW() WHERE id = ? AND status = 'pending'`,
-                    [decision, effectiveComment, revMeta.email, revMeta.userId, revMeta.displayName, overrideText, lockedCr.id]
+                    [resolvedDecision, effectiveComment, revMeta.email, revMeta.userId, revMeta.displayName, overrideText, lockedCr.id]
                 );
                 if (!upd || Number(upd.affectedRows) !== 1) {
                     const err = new Error('Concurrent decision conflict: request already updated.');
                     err.statusCode = 409;
                     throw err;
                 }
-                return { cr: lockedCr, overrideNotes: overrideText };
+                return { cr: lockedCr, overrideNotes: overrideText, resolvedDecision, split: null };
             });
+
+            const { cr, overrideNotes, resolvedDecision, split } = txResult;
+            const finalDecision = resolvedDecision || decision;
             const auditExtra = overrideNotes ? ` [${overrideNotes}]` : '';
-            await logAudit(`REVIEW_${decision.toUpperCase()}`, 'change_requests', cr.id, `${cr.station_id.toUpperCase()} #${cr.id} ${decision}: ${cleanComment}${auditExtra}`, req.adminUser);
+            if (split) {
+                await logAudit('REVIEW_SELECTIVE_SPLIT', 'change_requests', cr.id, `${cr.station_id.toUpperCase()} #${cr.id} selective split: ${split.approvedCount} approved, ${split.revisedCount} revision${split.revisionRequestId ? ` (#${split.revisionRequestId})` : ''}, ${split.deniedCount} denied.${auditExtra}`, req.adminUser);
+            } else {
+                await logAudit(`REVIEW_${finalDecision.toUpperCase()}`, 'change_requests', cr.id, `${cr.station_id.toUpperCase()} #${cr.id} ${finalDecision}: ${cleanComment}${auditExtra}`, req.adminUser);
+            }
 
             const portalUrl = `${getPublicBaseUrl(req)}/login`;
             // 1. Always notify the submitting GIS Editor
             const decTargetName = extractCrTargetName(cr.summary, cr.payload_json, cr.id);
             if (cr.submitted_by_user_id) {
-                const notifType = decision === 'approved' ? 'review_approved' : (decision === 'denied' ? 'review_denied' : 'review_rejected');
-                const notifTitle = decision === 'approved'
-                    ? `Approved: ${decTargetName}`
-                    : (decision === 'denied' ? `Denied (Closed): ${decTargetName}` : `Revision Needed: ${decTargetName}`);
-                const notifMsg = decision === 'approved'
-                    ? `"${decTargetName}" was approved and forwarded to Administrator for publishing.`
-                    : (decision === 'denied' ? `Request closed without revision: ${cleanComment}` : `Reviewer feedback: ${cleanComment}`);
-                await rbac.notifyUser(cr.submitted_by_user_id, {
-                    type: notifType,
-                    title: notifTitle,
-                    message: notifMsg,
-                    station_id: cr.station_id,
-                    link_tab: 'admin-reviews',
-                    target_table: 'change_requests',
-                    target_id: cr.id
-                });
+                if (split && split.revisionRequestId) {
+                    await rbac.notifyUser(cr.submitted_by_user_id, {
+                        type: 'review_approved',
+                        title: `Partially Approved: ${decTargetName}`,
+                        message: `${split.approvedCount} item(s) approved for publishing; ${split.revisedCount} item(s) returned in Request #${split.revisionRequestId} for revision.`,
+                        station_id: cr.station_id,
+                        link_tab: 'admin-reviews',
+                        target_table: 'change_requests',
+                        target_id: split.revisionRequestId
+                    });
+                } else {
+                    const notifType = finalDecision === 'approved' ? 'review_approved' : (finalDecision === 'denied' ? 'review_denied' : 'review_rejected');
+                    const notifTitle = finalDecision === 'approved'
+                        ? `Approved: ${decTargetName}`
+                        : (finalDecision === 'denied' ? `Denied (Closed): ${decTargetName}` : `Revision Needed: ${decTargetName}`);
+                    const notifMsg = finalDecision === 'approved'
+                        ? `"${decTargetName}" was approved and forwarded to Administrator for publishing.`
+                        : (finalDecision === 'denied' ? `Request closed without revision: ${cleanComment}` : `Reviewer feedback: ${cleanComment}`);
+                    await rbac.notifyUser(cr.submitted_by_user_id, {
+                        type: notifType,
+                        title: notifTitle,
+                        message: notifMsg,
+                        station_id: cr.station_id,
+                        link_tab: 'admin-reviews',
+                        target_table: 'change_requests',
+                        target_id: cr.id
+                    });
+                }
             }
             if (cr.submitted_by_email) {
-                const isApproved = decision === 'approved';
-                const isDeniedClosed = decision === 'denied';
+                const isApproved = finalDecision === 'approved';
+                const isDeniedClosed = finalDecision === 'denied';
                 const stUpper = String(cr.station_id || 'lares').toUpperCase();
                 const anonReviewer = formatRoleStationLabel(req.adminUser.role || 'reviewer', cr.station_id, 'Station Reviewer');
-                const subjTag = isApproved ? 'Approved' : (isDeniedClosed ? 'Denied (Closed)' : 'Changes Requested');
+                const subjTag = split ? 'Partially Approved / Revision Requested' : (isApproved ? 'Approved' : (isDeniedClosed ? 'Denied (Closed)' : 'Changes Requested'));
                 queueBackgroundMail({
                     to: cr.submitted_by_email,
                     subject: `[iGUIDE ${subjTag}] DA-${stUpper} Request #${cr.id}`,
-                    text: `Hello,\n\n${anonReviewer} marked your change request #${cr.id} as ${isDeniedClosed ? 'DENIED (CLOSED WITHOUT REVISION)' : decision.toUpperCase()}.\n\nSummary: ${cr.summary}\nComment: ${cleanComment || '(None)'}\n\nOpen iGUIDE Portal: ${portalUrl}`,
+                    text: `Hello,\n\n${anonReviewer} reviewed your change request #${cr.id}.\n\nSummary: ${cr.summary}\nComment: ${split ? split.reviseCommentText : (cleanComment || '(None)')}\n\nOpen iGUIDE Portal: ${portalUrl}`,
                     html: buildWorkflowEmail({
                         role: isApproved ? 'gis_editor' : 'denied',
-                        headerTitle: isApproved ? '🌿 Change Request Approved' : (isDeniedClosed ? 'Request Denied (Closed)' : 'Revision Requested'),
-                        roleBadgeText: isApproved ? `GIS Editor • Request #${cr.id}` : (isDeniedClosed ? `Denied • Closed • Request #${cr.id}` : `Needs Revision • Request #${cr.id}`),
+                        headerTitle: split ? '🌿 Selective Review Completed' : (isApproved ? '🌿 Change Request Approved' : (isDeniedClosed ? 'Request Denied (Closed)' : 'Revision Requested')),
+                        roleBadgeText: split ? `Request #${cr.id} (${split.approvedCount} Approved • ${split.revisedCount} Revision)` : (isApproved ? `GIS Editor • Request #${cr.id}` : (isDeniedClosed ? `Denied • Closed • Request #${cr.id}` : `Needs Revision • Request #${cr.id}`)),
                         greeting: 'Hello,',
-                        introText: isApproved
-                            ? `${anonReviewer} approved Change Request #${cr.id} and forwarded it for publishing:`
-                            : (isDeniedClosed ? `${anonReviewer} denied and closed Request #${cr.id} without revision:` : `${anonReviewer} requested changes on Request #${cr.id}:`),
+                        introText: split
+                            ? `${anonReviewer} reviewed Request #${cr.id}: ${split.approvedCount} item(s) approved for publishing and ${split.revisedCount} item(s) returned for revision:`
+                            : (isApproved
+                                ? `${anonReviewer} approved Change Request #${cr.id} and forwarded it for publishing:`
+                                : (isDeniedClosed ? `${anonReviewer} denied and closed Request #${cr.id} without revision:` : `${anonReviewer} requested changes on Request #${cr.id}:`)),
                         details: [
                             { label: 'Station', value: `DA-${stUpper}` },
                             { label: 'Summary', value: cr.summary },
                             { label: 'Reviewer', value: anonReviewer },
-                            { label: 'Comment', value: cleanComment || '(Approved)' }
+                            { label: 'Comment', value: (split ? split.reviseCommentText : cleanComment) || '(Approved)' }
                         ],
-                        ctaLabel: isApproved ? 'View Status in Portal' : (isDeniedClosed ? 'View in Portal' : 'Revise & Resubmit'),
+                        ctaLabel: (isApproved && !split?.revisedCount) ? 'View Status in Portal' : (isDeniedClosed ? 'View in Portal' : 'Revise & Resubmit'),
                         ctaUrl: portalUrl
                     })
                 });
             }
 
-            // 2. If Approved, notify Administrator(s) for Publish!
+            // 2. If Approved (or partially approved), notify Administrator(s) for Publish!
             let adminNotified = 0;
-            if (decision === 'approved') {
+            if (finalDecision === 'approved') {
                 const admins = await rbac.findConcernedUsers({ roles: ['administrator', 'super_admin'] });
                 for (const adm of admins) {
                     await rbac.notifyUser(adm.id, {
@@ -2952,9 +3159,120 @@ module.exports = function createAdminApiRouter(pool, rootDir) {
                     }
                 }
             }
-            res.json({ success: true, adminNotified });
+            res.json({
+                success: true,
+                adminNotified,
+                decision: finalDecision,
+                split: split ? {
+                    approvedCount: split.approvedCount,
+                    revisedCount: split.revisedCount,
+                    deniedCount: split.deniedCount,
+                    revisionRequestId: split.revisionRequestId
+                } : null
+            });
         } catch (err) {
             res.status(err.statusCode || 500).json({ error: err.message });
+        }
+    });
+
+    // Pending & Needs-Revision Overlay for all 5 Visual Map Editors (strictly authenticated staff only)
+    router.get('/admin/editor-pending-overlay', authenticateSession, async (req, res) => {
+        try {
+            const st = String(req.query.station || 'lares').trim().toLowerCase();
+            const reqType = String(req.query.editor_type || 'buildings').trim().toLowerCase();
+            if (!VALID_STATIONS.includes(st)) {
+                return res.status(400).json({ error: 'Invalid station' });
+            }
+            const rows = await query(
+                `SELECT id, station_id, summary, status, payload_json, previous_json, reviewer_comment, created_at, reviewed_at
+                 FROM change_requests
+                 WHERE station_id = ?
+                   AND target_table = 'map_geometry'
+                   AND status IN ('pending', 'approved', 'rejected')
+                 ORDER BY id ASC`,
+                [st]
+            );
+
+            const overlayFeatures = [];
+            const revisionFeatures = [];
+            const openRequests = [];
+            let forApprovalCount = 0;
+            let needsRevisionCount = 0;
+
+            for (const row of rows) {
+                let payload = null;
+                let prev = null;
+                try { payload = typeof row.payload_json === 'string' ? JSON.parse(row.payload_json) : row.payload_json; } catch (_) {}
+                try { prev = typeof row.previous_json === 'string' ? JSON.parse(row.previous_json) : row.previous_json; } catch (_) {}
+                if (!payload || !payload.geojson || !Array.isArray(payload.geojson.features)) continue;
+
+                const rowType = String(payload.editor_type || 'buildings').toLowerCase();
+                const typeMatches = (rowType === reqType) || (reqType === 'buildings' && rowType === 'pills') || (reqType === 'pills' && rowType === 'buildings');
+                if (!typeMatches) continue;
+
+                const baseGeo = (prev && prev.geojson && Array.isArray(prev.geojson.features))
+                    ? prev.geojson
+                    : { type: 'FeatureCollection', features: [] };
+                const diff = computeGeometryDiff(rowType, baseGeo, payload.geojson);
+                const changedKeys = new Set([
+                    ...(diff.added || []).map(x => x.key),
+                    ...(diff.modified || []).map(x => x.key)
+                ]);
+                if (changedKeys.size === 0) continue;
+
+                const isRevision = row.status === 'rejected';
+                const statusTag = isRevision ? '↺ Needs Revision' : '⏳ For Approval';
+
+                openRequests.push({
+                    id: row.id,
+                    status: row.status,
+                    summary: row.summary,
+                    reviewer_comment: row.reviewer_comment || '',
+                    feature_count: changedKeys.size
+                });
+
+                payload.geojson.features.forEach((f, idx) => {
+                    if (!f || !f.geometry) return;
+                    const k = featureKey(rowType, f, idx);
+                    if (!changedKeys.has(k)) return;
+                    const label = (f.properties && (f.properties.name || f.properties.zone_name || f.properties.id)) || k;
+                    const tagged = {
+                        type: 'Feature',
+                        geometry: f.geometry,
+                        properties: {
+                            ...(f.properties || {}),
+                            _overlayKey: k,
+                            _overlayStatus: isRevision ? 'needs_revision' : 'for_approval',
+                            _overlayBadge: `${statusTag} • ${label}`,
+                            _overlayRequestId: row.id,
+                            _overlayComment: row.reviewer_comment || ''
+                        }
+                    };
+                    overlayFeatures.push(tagged);
+                    if (isRevision) {
+                        revisionFeatures.push({
+                            type: 'Feature',
+                            geometry: f.geometry,
+                            properties: { ...(f.properties || {}) }
+                        });
+                        needsRevisionCount++;
+                    } else {
+                        forApprovalCount++;
+                    }
+                });
+            }
+
+            res.json({
+                success: true,
+                station: st,
+                editorType: reqType,
+                counts: { forApproval: forApprovalCount, needsRevision: needsRevisionCount },
+                requests: openRequests,
+                geojson: { type: 'FeatureCollection', features: overlayFeatures },
+                revisionGeojson: { type: 'FeatureCollection', features: revisionFeatures }
+            });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
         }
     });
 
