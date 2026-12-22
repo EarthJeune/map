@@ -1624,7 +1624,7 @@ export function buildRaresPlotZones(geojson, dbPlots = null) {
         const name = (dbPlot && dbPlot.zone_name) || props.name || id;
         const rawCategory = (dbPlot && dbPlot.category) || props.category || 'Trial Sites';
         const visual = getRaresPlotVisualMeta(rawCategory, `${name} ${(dbPlot && dbPlot.current_crop) || ''}`);
-        const GENERIC_PLOT_COLORS = new Set(['#22c55e', '#10b981', '#3b82f6', '#38bdf8']);
+        const GENERIC_PLOT_COLORS = new Set(['#22c55e', '#10b981', '#3b82f6', '#38bdf8', '#059669']);
         const GENERIC_PLOT_ICONS = new Set(['🌱', '🌿', '']);
         const rawDbColor = dbPlot && dbPlot.color ? String(dbPlot.color).trim().toLowerCase() : '';
         const rawPropColor = props.color ? String(props.color).trim().toLowerCase() : '';
@@ -2125,7 +2125,7 @@ export function buildQaresPlotZones(geojson, dbPlots = null) {
         const name = (dbPlot && dbPlot.zone_name) || props.name || id;
         const rawCategory = (dbPlot && dbPlot.category) || props.category || 'Trial Sites';
         const visual = getRaresPlotVisualMeta(rawCategory, `${name} ${(dbPlot && dbPlot.current_crop) || ''}`);
-        const GENERIC_PLOT_COLORS = new Set(['#22c55e', '#10b981', '#3b82f6', '#38bdf8']);
+        const GENERIC_PLOT_COLORS = new Set(['#22c55e', '#10b981', '#3b82f6', '#38bdf8', '#059669']);
         const GENERIC_PLOT_ICONS = new Set(['🌱', '🌿', '']);
         const rawDbColor = dbPlot && dbPlot.color ? String(dbPlot.color).trim().toLowerCase() : '';
         const rawPropColor = props.color ? String(props.color).trim().toLowerCase() : '';
@@ -2246,9 +2246,9 @@ export function updateQARESPlotLayerStyles() {
             map.setLayoutProperty('qares-plots-fill', 'visibility', isQares ? 'visible' : 'none');
             map.setPaintProperty('qares-plots-fill', 'fill-opacity', [
                 'case',
-                ['boolean', ['feature-state', 'selected'], false], 0.35,
-                ['boolean', ['feature-state', 'hover'], false], 0.25,
-                isVisible ? 0.18 : 0.001
+                ['boolean', ['feature-state', 'selected'], false], 0.38,
+                ['boolean', ['feature-state', 'hover'], false], 0.30,
+                isVisible ? 0.24 : 0.001
             ]);
         } catch (e) {}
     }
@@ -2257,9 +2257,9 @@ export function updateQARESPlotLayerStyles() {
             map.setLayoutProperty('qares-plots-line', 'visibility', isQares ? 'visible' : 'none');
             map.setPaintProperty('qares-plots-line', 'line-width', [
                 'case',
-                ['boolean', ['feature-state', 'selected'], false], 3.8,
-                ['boolean', ['feature-state', 'hover'], false], 2.8,
-                isVisible ? 1.8 : 0.0
+                ['boolean', ['feature-state', 'selected'], false], 4.0,
+                ['boolean', ['feature-state', 'hover'], false], 3.0,
+                isVisible ? 2.4 : 0.0
             ]);
             map.setPaintProperty('qares-plots-line', 'line-opacity', [
                 'case',
