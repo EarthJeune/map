@@ -1484,24 +1484,42 @@ let raresPlotEventsBound = false;
 function getRaresPlotVisualMeta(rawCategory = '', name = '') {
     const n = String(name || '').toLowerCase();
     const c = String(rawCategory || '').toLowerCase();
-    if (n.includes('sgpp') || n.includes('greenhouse')) return { color: '#0ea5e9', icon: '🏠', category: 'infrastructure' };
+    if (n.includes('sgpp') || n.includes('greenhouse') || n.includes('screenhouse')) return { color: '#0ea5e9', icon: '🏠', category: 'infrastructure' };
     if (n.includes('solar')) return { color: '#f59e0b', icon: '☀️', category: 'infrastructure' };
-    if (n.includes('banana')) return { color: '#84cc16', icon: '🍌', category: 'nursery' };
-    if (n.includes('nursery') || c.includes('planting')) return { color: '#14b8a6', icon: '🌱', category: 'nursery' };
-    if (n.includes('mango')) return { color: '#f59e0b', icon: '🥭', category: 'orchard' };
-    if (n.includes('rambutan')) return { color: '#ef4444', icon: '🌳', category: 'orchard' };
-    if (n.includes('cashew')) return { color: '#d97706', icon: '🌳', category: 'orchard' };
-    if (n.includes('mother trees') || n.includes('fruit') || n.includes('eucaliptus') || n.includes('eucalyptus') || c.includes('orchard')) {
+    if (n.includes('cacao') && (n.includes('coconut') || n.includes('makapuno'))) return { color: '#b45309', icon: '🍫', category: 'orchard' };
+    if (n.includes('cacao') || n.includes('cocoa')) return { color: '#92400e', icon: '🍫', category: 'orchard' };
+    if (n.includes('coconut') || n.includes('makapuno') || n.includes('macapuno')) return { color: '#0d9488', icon: '🥥', category: 'orchard' };
+    if (n.includes('coffee') || n.includes('kapeng') || n.includes('robusta') || n.includes('liberica')) return { color: '#78350f', icon: '☕', category: 'orchard' };
+    if (n.includes('chico') || n.includes('sapodilla')) return { color: '#d97706', icon: '🥝', category: 'orchard' };
+    if (n.includes('rambutan')) return { color: '#e11d48', icon: '🍒', category: 'orchard' };
+    if (n.includes('lanzones') || n.includes('santol') || n.includes('mangosteen')) return { color: '#c026d3', icon: '🍇', category: 'orchard' };
+    if (n.includes('citrus') || n.includes('calamansi') || n.includes('kalamansi') || n.includes('dalandan') || n.includes('orange')) return { color: '#f97316', icon: '🍊', category: 'orchard' };
+    if (n.includes('pomelo') || n.includes('suha')) return { color: '#fb923c', icon: '🍈', category: 'orchard' };
+    if (n.includes('mango') || n.includes('mangga')) return { color: '#f59e0b', icon: '🥭', category: 'orchard' };
+    if (n.includes('banana') || n.includes('saging') || n.includes('saba') || n.includes('lakatan')) return { color: '#84cc16', icon: '🍌', category: 'orchard' };
+    if (n.includes('pineapple') || n.includes('pinya')) return { color: '#eab308', icon: '🍍', category: 'orchard' };
+    if (n.includes('avocado')) return { color: '#15803d', icon: '🥑', category: 'orchard' };
+    if (n.includes('jackfruit') || n.includes('langka') || n.includes('durian') || n.includes('guyabano') || n.includes('papaya') || n.includes('dragon')) return { color: '#ea580c', icon: '🍈', category: 'orchard' };
+    if (n.includes('cashew')) return { color: '#d97706', icon: '🥜', category: 'orchard' };
+    if (n.includes('nursery') || n.includes('clonal') || n.includes('propagation') || c.includes('planting')) return { color: '#14b8a6', icon: '🌱', category: 'nursery' };
+    if (n.includes('mother trees') || n.includes('fruit') || n.includes('eucaliptus') || n.includes('eucalyptus') || n.includes('indigenous') || n.includes('forest') || n.includes('bamboo') || c.includes('orchard')) {
         return { color: '#ea580c', icon: '🌳', category: 'orchard' };
     }
-    if (n.includes('poultry')) return { color: '#a855f7', icon: '🐓', category: 'livestock' };
-    if (n.includes('pig') || c.includes('livestock')) return { color: '#ec4899', icon: '🐖', category: 'livestock' };
-    if (n.includes('rice')) return { color: '#22c55e', icon: '🌾', category: 'crop' };
-    if (n.includes('corn')) return { color: '#eab308', icon: '🌽', category: 'crop' };
-    if (n.includes('cassava') || n.includes('cassva')) return { color: '#65a30d', icon: '🌱', category: 'crop' };
-    if (n.includes('mungbean')) return { color: '#10b981', icon: '🌱', category: 'crop' };
-    if (n.includes('vegetable')) return { color: '#16a34a', icon: '🥬', category: 'crop' };
-    if (n.includes('river')) return { color: '#06b6d4', icon: '💧', category: 'crop' };
+    if (n.includes('goat') || n.includes('sheep') || n.includes('ruminant')) return { color: '#8b5cf6', icon: '🐐', category: 'livestock' };
+    if (n.includes('poultry') || n.includes('chicken') || n.includes('broiler') || n.includes('layer')) return { color: '#a855f7', icon: '🐓', category: 'livestock' };
+    if (n.includes('pig') || n.includes('swine') || n.includes('hog') || c.includes('livestock')) return { color: '#ec4899', icon: '🐖', category: 'livestock' };
+    if (n.includes('forage') || n.includes('napier') || n.includes('pasture') || n.includes('silage')) return { color: '#65a30d', icon: '🌾', category: 'crop' };
+    if (n.includes('rice') || n.includes('palay') || n.includes('upland')) return { color: '#22c55e', icon: '🌾', category: 'crop' };
+    if (n.includes('corn') || n.includes('maize') || n.includes('mais')) return { color: '#eab308', icon: '🌽', category: 'crop' };
+    if (n.includes('cassava') || n.includes('cassva') || n.includes('lakan') || n.includes('kamoteng kahoy')) return { color: '#84cc16', icon: '🥔', category: 'crop' };
+    if (n.includes('ube') || n.includes('yam') || n.includes('sweet potato') || n.includes('camote') || n.includes('kamote') || n.includes('taro') || n.includes('gabi')) return { color: '#9333ea', icon: '🍠', category: 'crop' };
+    if (n.includes('soybean') || n.includes('mungbean') || n.includes('mungo') || n.includes('peanut') || n.includes('legume') || n.includes('bean')) return { color: '#10b981', icon: '🫛', category: 'crop' };
+    if (n.includes('tomato') || n.includes('kamatis')) return { color: '#ef4444', icon: '🍅', category: 'crop' };
+    if (n.includes('eggplant') || n.includes('talong')) return { color: '#7c3aed', icon: '🍆', category: 'crop' };
+    if (n.includes('chili') || n.includes('pepper') || n.includes('sili')) return { color: '#dc2626', icon: '🌶️', category: 'crop' };
+    if (n.includes('vegetable') || n.includes('gulay') || n.includes('lettuce') || n.includes('pechay') || n.includes('ampalaya') || n.includes('okra')) return { color: '#16a34a', icon: '🥬', category: 'crop' };
+    if (n.includes('organic') || n.includes('vermi') || n.includes('compost')) return { color: '#059669', icon: '♻️', category: 'crop' };
+    if (n.includes('hydroponic') || n.includes('aquaponic') || n.includes('river') || n.includes('pond') || n.includes('irrigation')) return { color: '#06b6d4', icon: '💧', category: 'crop' };
     if (c.includes('infrastructure')) return { color: '#38bdf8', icon: '🏗️', category: 'infrastructure' };
     return { color: '#10b981', icon: '🌿', category: 'crop' };
 }
@@ -1605,11 +1623,17 @@ export function buildRaresPlotZones(geojson, dbPlots = null) {
 
         const name = (dbPlot && dbPlot.zone_name) || props.name || id;
         const rawCategory = (dbPlot && dbPlot.category) || props.category || 'Trial Sites';
-        const visual = getRaresPlotVisualMeta(rawCategory, name);
-        const dbColor = dbPlot && dbPlot.color && dbPlot.color.toLowerCase() !== '#22c55e' ? dbPlot.color : '';
-        const dbIcon = dbPlot && dbPlot.icon && dbPlot.icon !== '🌱' ? dbPlot.icon : '';
-        const color = dbColor || props.color || visual.color;
-        const icon = dbIcon || props.icon || visual.icon;
+        const visual = getRaresPlotVisualMeta(rawCategory, `${name} ${(dbPlot && dbPlot.current_crop) || ''}`);
+        const GENERIC_PLOT_COLORS = new Set(['#22c55e', '#10b981', '#3b82f6', '#38bdf8']);
+        const GENERIC_PLOT_ICONS = new Set(['🌱', '🌿', '']);
+        const rawDbColor = dbPlot && dbPlot.color ? String(dbPlot.color).trim().toLowerCase() : '';
+        const rawPropColor = props.color ? String(props.color).trim().toLowerCase() : '';
+        const dbColor = (rawDbColor && !GENERIC_PLOT_COLORS.has(rawDbColor)) ? dbPlot.color : '';
+        const propColor = (rawPropColor && !GENERIC_PLOT_COLORS.has(rawPropColor)) ? props.color : '';
+        const dbIcon = (dbPlot && dbPlot.icon && !GENERIC_PLOT_ICONS.has(String(dbPlot.icon).trim())) ? dbPlot.icon : '';
+        const propIcon = (props.icon && !GENERIC_PLOT_ICONS.has(String(props.icon).trim())) ? props.icon : '';
+        const color = dbColor || propColor || visual.color;
+        const icon = dbIcon || propIcon || visual.icon;
         const plotNum = props.plot_number ?? (dbPlot && dbPlot.plot_number ? Number(String(dbPlot.plot_number).replace(/[^0-9]/g, '')) || null : null);
         const plotRange = (dbPlot && dbPlot.plot_number)
             ? (String(dbPlot.plot_number).toLowerCase().startsWith('plot') ? String(dbPlot.plot_number) : `Plot ${dbPlot.plot_number}`)
@@ -2100,11 +2124,17 @@ export function buildQaresPlotZones(geojson, dbPlots = null) {
 
         const name = (dbPlot && dbPlot.zone_name) || props.name || id;
         const rawCategory = (dbPlot && dbPlot.category) || props.category || 'Trial Sites';
-        const visual = getRaresPlotVisualMeta(rawCategory, name);
-        const dbColor = dbPlot && dbPlot.color && dbPlot.color.toLowerCase() !== '#22c55e' ? dbPlot.color : '';
-        const dbIcon = dbPlot && dbPlot.icon && dbPlot.icon !== '🌱' ? dbPlot.icon : '';
-        const color = dbColor || props.color || visual.color;
-        const icon = dbIcon || props.icon || visual.icon;
+        const visual = getRaresPlotVisualMeta(rawCategory, `${name} ${(dbPlot && dbPlot.current_crop) || ''}`);
+        const GENERIC_PLOT_COLORS = new Set(['#22c55e', '#10b981', '#3b82f6', '#38bdf8']);
+        const GENERIC_PLOT_ICONS = new Set(['🌱', '🌿', '']);
+        const rawDbColor = dbPlot && dbPlot.color ? String(dbPlot.color).trim().toLowerCase() : '';
+        const rawPropColor = props.color ? String(props.color).trim().toLowerCase() : '';
+        const dbColor = (rawDbColor && !GENERIC_PLOT_COLORS.has(rawDbColor)) ? dbPlot.color : '';
+        const propColor = (rawPropColor && !GENERIC_PLOT_COLORS.has(rawPropColor)) ? props.color : '';
+        const dbIcon = (dbPlot && dbPlot.icon && !GENERIC_PLOT_ICONS.has(String(dbPlot.icon).trim())) ? dbPlot.icon : '';
+        const propIcon = (props.icon && !GENERIC_PLOT_ICONS.has(String(props.icon).trim())) ? props.icon : '';
+        const color = dbColor || propColor || visual.color;
+        const icon = dbIcon || propIcon || visual.icon;
         const plotNum = props.plot_number ?? (dbPlot && dbPlot.plot_number ? Number(String(dbPlot.plot_number).replace(/[^0-9]/g, '')) || null : null);
         const plotRange = (dbPlot && dbPlot.plot_number)
             ? (String(dbPlot.plot_number).toLowerCase().startsWith('plot') ? String(dbPlot.plot_number) : `Plot ${dbPlot.plot_number}`)
