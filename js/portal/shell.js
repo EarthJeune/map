@@ -426,7 +426,7 @@ export async function loadCurrentTab() {
             const activeSt = PortalState.currentStation || 'lares';
             const lockedSt = PortalState.stationScope !== 'all' ? PortalState.stationScope : null;
             const targetStation = lockedSt || activeSt;
-            const targetUrl = `${guide.url}?station=${encodeURIComponent(targetStation)}`;
+            const targetUrl = `${guide.url}?station=${encodeURIComponent(targetStation)}&v=${Date.now()}`;
             const stBadge = `DA-${targetStation.toUpperCase()}${lockedSt ? ' (Locked)' : ''}`;
 
             const isMobileViewport = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;

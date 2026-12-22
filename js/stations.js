@@ -1491,7 +1491,7 @@ function getRaresPlotVisualMeta(rawCategory = '', name = '') {
     if (n.includes('coconut') || n.includes('makapuno') || n.includes('macapuno')) return { color: '#0d9488', icon: '🥥', category: 'orchard' };
     if (n.includes('coffee') || n.includes('kapeng') || n.includes('robusta') || n.includes('liberica')) return { color: '#78350f', icon: '☕', category: 'orchard' };
     if (n.includes('chico') || n.includes('sapodilla')) return { color: '#d97706', icon: '🥝', category: 'orchard' };
-    if (n.includes('rambutan')) return { color: '#e11d48', icon: '🍒', category: 'orchard' };
+    if (n.includes('rambutan')) return { color: '#fbbf24', icon: '🍒', category: 'orchard' };
     if (n.includes('lanzones') || n.includes('santol') || n.includes('mangosteen')) return { color: '#c026d3', icon: '🍇', category: 'orchard' };
     if (n.includes('citrus') || n.includes('calamansi') || n.includes('kalamansi') || n.includes('dalandan') || n.includes('orange')) return { color: '#f97316', icon: '🍊', category: 'orchard' };
     if (n.includes('pomelo') || n.includes('suha')) return { color: '#fb923c', icon: '🍈', category: 'orchard' };
@@ -1512,11 +1512,12 @@ function getRaresPlotVisualMeta(rawCategory = '', name = '') {
     if (n.includes('rice') || n.includes('palay') || n.includes('upland')) return { color: '#22c55e', icon: '🌾', category: 'crop' };
     if (n.includes('corn') || n.includes('maize') || n.includes('mais')) return { color: '#eab308', icon: '🌽', category: 'crop' };
     if (n.includes('cassava') || n.includes('cassva') || n.includes('lakan') || n.includes('kamoteng kahoy')) return { color: '#84cc16', icon: '🥔', category: 'crop' };
-    if (n.includes('ube') || n.includes('yam') || n.includes('sweet potato') || n.includes('camote') || n.includes('kamote') || n.includes('taro') || n.includes('gabi')) return { color: '#9333ea', icon: '🍠', category: 'crop' };
+    if (n.includes('ube') || n.includes('yam') || n.includes('sweet potato') || n.includes('camote') || n.includes('kamote') || n.includes('taro') || n.includes('gabi')) return { color: '#d97706', icon: '🍠', category: 'crop' };
     if (n.includes('soybean') || n.includes('mungbean') || n.includes('mungo') || n.includes('peanut') || n.includes('legume') || n.includes('bean')) return { color: '#10b981', icon: '🫛', category: 'crop' };
-    if (n.includes('tomato') || n.includes('kamatis')) return { color: '#ef4444', icon: '🍅', category: 'crop' };
-    if (n.includes('eggplant') || n.includes('talong')) return { color: '#7c3aed', icon: '🍆', category: 'crop' };
-    if (n.includes('chili') || n.includes('pepper') || n.includes('sili')) return { color: '#dc2626', icon: '🌶️', category: 'crop' };
+    if (n.includes('black pepper') || n.includes('paminta')) return { color: '#475569', icon: '🫑', category: 'crop' };
+    if (n.includes('tomato') || n.includes('kamatis')) return { color: '#f59e0b', icon: '🍅', category: 'crop' };
+    if (n.includes('eggplant') || n.includes('talong')) return { color: '#0d9488', icon: '🍆', category: 'crop' };
+    if (n.includes('chili') || n.includes('pepper') || n.includes('sili')) return { color: '#f59e0b', icon: '🌶️', category: 'crop' };
     if (n.includes('vegetable') || n.includes('gulay') || n.includes('lettuce') || n.includes('pechay') || n.includes('ampalaya') || n.includes('okra')) return { color: '#16a34a', icon: '🥬', category: 'crop' };
     if (n.includes('organic') || n.includes('vermi') || n.includes('compost')) return { color: '#059669', icon: '♻️', category: 'crop' };
     if (n.includes('hydroponic') || n.includes('aquaponic') || n.includes('river') || n.includes('pond') || n.includes('irrigation')) return { color: '#06b6d4', icon: '💧', category: 'crop' };

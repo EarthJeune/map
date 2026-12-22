@@ -173,7 +173,7 @@ import {
     loadQARESData,
     loadRARESData,
     renderRARESDirectory
-} from './stations.js?v=394';
+} from './stations.js?v=395';
 
 import {
     reportFrameRate,
