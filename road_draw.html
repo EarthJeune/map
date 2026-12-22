@@ -829,39 +829,87 @@ function updateBuildingDropdown(station) {
             })
             .catch(e => {});
     } else {
-        fetch('/api/qares/buildings?t=' + Date.now())
-            .then(r => r.json())
-            .then(data => {
-                if (data && data.features && data.features.length > 0) {
-                    data.features.forEach(f => {
-                        const bId = f.properties && f.properties.id;
-                        if (bId) {
-                            const opt = document.createElement('option');
-                            opt.value = bId;
-                            opt.textContent = bId.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-                            select.appendChild(opt);
-                        }
-                    });
-                } else {
-                    // Default QARES facility entries if buildings file is not yet populated
-                    const qaresDefaults = [
-                        'qares_admin_building',
-                        'qares_crop_research_lab',
-                        'qares_motorpool_barracks',
-                        'qares_guard_house_main',
-                        'qares_railway_crossing_gate',
-                        'qares_nursery_facility',
-                        'qares_dormitory'
-                    ];
-                    qaresDefaults.forEach(bId => {
-                        const opt = document.createElement('option');
-                        opt.value = bId;
-                        opt.textContent = bId.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-                        select.appendChild(opt);
-                    });
-                }
-            })
-            .catch(e => {});
+        const existingEntrances = new Set(
+            (draw && typeof draw.getAll === 'function' ? (draw.getAll()?.features || []) : [])
+                .filter(f => f && f.properties && f.properties.type === 'entrance' && f.properties.buildingId)
+                .map(f => String(f.properties.buildingId))
+        );
+
+        Promise.allSettled([
+            fetch('/api/qares/buildings?t=' + Date.now()).then(r => (r.ok ? r.json() : null)),
+            fetch('/api/qares/plots?t=' + Date.now()).then(r => (r.ok ? r.json() : null))
+        ]).then(([bldgsRes, plotsRes]) => {
+            const data = bldgsRes.status === 'fulfilled' ? bldgsRes.value : null;
+            const plotsData = plotsRes.status === 'fulfilled' ? plotsRes.value : null;
+
+            if (data && data.features && data.features.length > 0) {
+                const bldgGroup = document.createElement('optgroup');
+                bldgGroup.label = '🏛️ DA-QARES Buildings & Facilities';
+                const entries = [];
+                const seen = new Set();
+                data.features.forEach(f => {
+                    const p = f.properties || {};
+                    const bId = p.id || f.id;
+                    if (!bId || seen.has(bId)) return;
+                    seen.add(bId);
+                    const rawName = (p.name && String(p.name).trim() && String(p.name).trim() !== bId)
+                        ? String(p.name).trim()
+                        : String(bId).split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                    entries.push({ id: bId, name: rawName });
+                });
+                entries.sort((a, b) => a.name.localeCompare(b.name));
+                entries.forEach(({ id, name }) => {
+                    const opt = document.createElement('option');
+                    opt.value = id;
+                    opt.dataset.displayName = name;
+                    const mark = existingEntrances.has(String(id)) ? '✓ ' : '';
+                    opt.textContent = `${mark}${name} (${id})`;
+                    bldgGroup.appendChild(opt);
+                });
+                select.appendChild(bldgGroup);
+            } else {
+                const qaresDefaults = [
+                    'qares_admin_building',
+                    'qares_crop_research_lab',
+                    'qares_motorpool_barracks',
+                    'qares_guard_house_main',
+                    'qares_railway_crossing_gate',
+                    'qares_nursery_facility',
+                    'qares_dormitory'
+                ];
+                qaresDefaults.forEach(bId => {
+                    const opt = document.createElement('option');
+                    opt.value = bId;
+                    opt.textContent = bId.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                    select.appendChild(opt);
+                });
+            }
+
+            if (plotsData && Array.isArray(plotsData.features) && plotsData.features.length > 0) {
+                const plotGroup = document.createElement('optgroup');
+                plotGroup.label = '🌾 DA-QARES Agricultural Plots';
+                const pEntries = [];
+                const seenP = new Set();
+                plotsData.features.forEach(f => {
+                    const p = f.properties || {};
+                    const pId = p.id || f.id;
+                    if (!pId || seenP.has(pId)) return;
+                    seenP.add(pId);
+                    const pName = (p.name || p.zone_name || pId).trim();
+                    pEntries.push({ id: pId, name: pName });
+                });
+                pEntries.sort((a, b) => a.name.localeCompare(b.name));
+                pEntries.forEach(({ id, name }) => {
+                    const opt = document.createElement('option');
+                    opt.value = id;
+                    opt.dataset.displayName = name;
+                    const mark = existingEntrances.has(String(id)) ? '✓ ' : '';
+                    opt.textContent = `${mark}${name} (${id})`;
+                    plotGroup.appendChild(opt);
+                });
+                select.appendChild(plotGroup);
+            }
+        }).catch(e => {});
     }
 }
 
@@ -870,6 +918,7 @@ let pendingEntranceId = null;
 map.on('draw.create', function(e) {
     if (e.features && e.features[0].geometry.type === 'Point') {
         pendingEntranceId = e.features[0].id;
+        if (currentStation === 'qares') updateBuildingDropdown('qares');
         document.getElementById('buildingModal').style.display = 'flex';
     }
 });
@@ -879,11 +928,13 @@ function confirmEntrance() {
     const customInput = document.getElementById('customBuildingIdInput');
     const customVal = customInput ? customInput.value.trim() : '';
     const buildingId = customVal || select.value || `${currentStation}_facility`;
+    const selectedOpt = select && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+    const displayLabel = customVal || (selectedOpt && selectedOpt.dataset && selectedOpt.dataset.displayName) || buildingId;
     
     if (pendingEntranceId) {
         draw.setFeatureProperty(pendingEntranceId, 'type', 'entrance');
         draw.setFeatureProperty(pendingEntranceId, 'buildingId', buildingId);
-        draw.setFeatureProperty(pendingEntranceId, 'name', `Entrance: ${buildingId}`);
+        draw.setFeatureProperty(pendingEntranceId, 'name', `Entrance: ${displayLabel}`);
         draw.setFeatureProperty(pendingEntranceId, 'station', currentStation);
         pendingEntranceId = null;
     }
